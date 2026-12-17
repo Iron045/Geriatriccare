@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/widgets/load_error_state.dart';
 import '../../domain/entities/health_record.dart';
 import '../providers/health_providers.dart';
+import '../widgets/health_record_details.dart';
 import 'elder_record_blood_pressure_page.dart';
 
 class ElderHealthPage extends ConsumerWidget {
@@ -15,11 +17,9 @@ class ElderHealthPage extends ConsumerWidget {
     return SafeArea(
       child: records.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Không thể tải nhật ký sức khỏe:\n$error'),
-          ),
+        error: (error, _) => LoadErrorState(
+          message: 'Không thể tải nhật ký sức khỏe:\n$error',
+          onRetry: () => ref.invalidate(healthRecordsProvider),
         ),
         data: (items) => _HealthContent(records: items),
       ),
@@ -129,6 +129,7 @@ class _RecordCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: ListTile(
+      onTap: () => showHealthRecordDetails(context, record),
       contentPadding: const EdgeInsets.all(18),
       leading: CircleAvatar(
         radius: 30,
@@ -270,14 +271,7 @@ class _BloodPressureChartPainter extends CustomPainter {
     }
     for (var i = 0; i < points.length; i++) {
       canvas.drawCircle(points[i], 5.5, Paint()..color = color);
-      _drawValueLabel(
-        canvas,
-        size,
-        points[i],
-        values[i],
-        color,
-        labelAbove,
-      );
+      _drawValueLabel(canvas, size, points[i], values[i], color, labelAbove);
     }
   }
 
@@ -307,19 +301,14 @@ class _BloodPressureChartPainter extends CustomPainter {
     );
     var left = point.dx - labelSize.width / 2;
     left = left.clamp(0.0, size.width - labelSize.width).toDouble();
-    var top = labelAbove
-        ? point.dy - labelSize.height - 8
-        : point.dy + 8;
+    var top = labelAbove ? point.dy - labelSize.height - 8 : point.dy + 8;
     top = top.clamp(0.0, size.height - labelSize.height).toDouble();
     final rect = Rect.fromLTWH(left, top, labelSize.width, labelSize.height);
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect, const Radius.circular(6)),
       Paint()..color = Colors.white.withValues(alpha: 0.92),
     );
-    textPainter.paint(
-      canvas,
-      Offset(left + padding.left, top + padding.top),
-    );
+    textPainter.paint(canvas, Offset(left + padding.left, top + padding.top));
   }
 
   @override

@@ -40,7 +40,8 @@ class _PhoneAuthPageState extends ConsumerState<PhoneAuthPage> {
     if (!_formKey.currentState!.validate()) {
       await showAppErrorDialog(
         context,
-        message: 'Thông tin không hợp lệ. Vui lòng kiểm tra các trường được đánh dấu.',
+        message:
+            'Thông tin không hợp lệ. Vui lòng kiểm tra các trường được đánh dấu.',
       );
       return;
     }
@@ -70,7 +71,6 @@ class _PhoneAuthPageState extends ConsumerState<PhoneAuthPage> {
           phoneNumber: _phoneController.text,
           password: _passwordController.text,
         );
-        ref.invalidate(authUserIdProvider);
       }
     } catch (error) {
       if (mounted) {
@@ -203,7 +203,7 @@ class _PhoneAuthPageState extends ConsumerState<PhoneAuthPage> {
                             ),
                             DropdownMenuItem(
                               value: UserRole.child,
-                              child: Text('Con cái'),
+                              child: Text('Người thân'),
                             ),
                             DropdownMenuItem(
                               value: UserRole.caregiver,

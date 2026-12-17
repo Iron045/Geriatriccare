@@ -1,4 +1,6 @@
-const {onDocumentCreated} = require("firebase-functions/v2/firestore");
+const {sosDeviceBatches, sosStartPayload} = require("./sos_delivery");
+const {onDocumentCreated, onDocumentUpdated} = require("firebase-functions/v2/firestore");
+const {stopSosAlarm} = require("./sos_status_notifications");
 const {logger} = require("firebase-functions");
 const {initializeApp} = require("firebase-admin/app");
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
@@ -10,6 +12,16 @@ const crypto = require("crypto");
 const nodemailer = require("nodemailer");
 
 initializeApp();
+
+exports.notifySosStatusChange = onDocumentUpdated(
+  {document: "sos_alerts/{alertId}", region: "asia-southeast1", retry: true},
+  async (event) => {
+    const before = event.data?.before.data();
+    const after = event.data?.after.data();
+    if (!after || before?.status === after.status) return;
+    await stopSosAlarm(getFirestore(), getMessaging(), event.params.alertId, after);
+  },
+);
 
 const smtpHost = defineSecret("SMTP_HOST");
 const smtpPort = defineSecret("SMTP_PORT");
@@ -266,10 +278,8 @@ exports.sendSosToLinkedChildren = onDocumentCreated(
       tokenDocs.push(...snapshot.docs);
     }
 
-    const uniqueTokens = [...new Set(
-      tokenDocs.map((doc) => doc.data().token).filter(Boolean),
-    )];
-    if (uniqueTokens.length === 0) {
+    const batches = sosDeviceBatches(tokenDocs);
+    if (batches.length === 0) {
       await event.data.ref.update({
         notificationStatus: "no_registered_device",
         notificationProcessedAt: FieldValue.serverTimestamp(),
@@ -280,10 +290,9 @@ exports.sendSosToLinkedChildren = onDocumentCreated(
     let successCount = 0;
     let failureCount = 0;
     const invalidTokens = [];
-    for (let index = 0; index < uniqueTokens.length; index += 500) {
-      const tokens = uniqueTokens.slice(index, index + 500);
-      const response = await getMessaging().sendEachForMulticast({
-        tokens,
+    for (const {tokens, loop} of batches) {
+      const response = await getMessaging().sendEachForMulticast(sosStartPayload({
+        tokens: tokens,
         notification: {
           title: "CẢNH BÁO SOS KHẨN CẤP",
           body: "Người thân của bạn đang cần được hỗ trợ. Hãy liên hệ ngay!",
@@ -307,7 +316,7 @@ exports.sendSosToLinkedChildren = onDocumentCreated(
         webpush: {
           notification: {requireInteraction: true},
         },
-      });
+      }, loop));
       successCount += response.successCount;
       failureCount += response.failureCount;
       response.responses.forEach((result, responseIndex) => {

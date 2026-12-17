@@ -1,4 +1,4 @@
-enum LinkRequestStatus { pending, accepted, rejected, cancelled }
+enum LinkRequestStatus { pending, accepted, rejected, cancelled, revoked }
 
 class AccountLinkRequest {
   const AccountLinkRequest({
@@ -13,6 +13,7 @@ class AccountLinkRequest {
     this.elderGender,
     this.childId,
     this.childName,
+    this.invitedById,
     this.updatedAt,
   });
 
@@ -27,5 +28,6 @@ class AccountLinkRequest {
   final String? elderGender;
   final String? childId;
   final String? childName;
+  final String? invitedById;
   final DateTime? updatedAt;
 }

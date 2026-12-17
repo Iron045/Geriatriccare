@@ -24,6 +24,7 @@ class MedicalVisit {
     required this.hospitalName,
     required this.diagnosis,
     required this.createdById,
+    this.visitNumber,
     this.department = '',
     this.doctorName = '',
     this.conclusion = '',
@@ -43,5 +44,6 @@ class MedicalVisit {
   final String notes;
   final DateTime? followUpDate;
   final String createdById;
+  final int? visitNumber;
   final List<MedicalDocument> documents;
 }

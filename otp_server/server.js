@@ -1,3 +1,4 @@
+const {sosDeviceBatches, sosStartPayload} = require("../functions/sos_delivery");
 "use strict";
 
 require("dotenv").config();
@@ -11,10 +12,14 @@ const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const {getMessaging} = require("firebase-admin/messaging");
 const nodemailer = require("nodemailer");
 const path = require("node:path");
+const {stopSosAlarm} = require("../functions/sos_status_notifications");
+
+const {registerCaregiverManagement} = require("./caregiver_management");
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
 const entries = new Map();
+const sendingCodes = new Set();
 const documentOpenTokens = new Map();
 const lifetimeMs = 10 * 60 * 1000;
 const resendDelayMs = 60 * 1000;
@@ -96,6 +101,8 @@ async function canAccessElder(uid, elderId) {
   return relationship.exists && relationship.data()?.status === "accepted";
 }
 
+registerCaregiverManagement(app, firebaseDb, authenticatedUser);
+
 function safePathPart(value) {
   return String(value || "").replace(/[^a-zA-Z0-9._-]/g, "_");
 }
@@ -125,7 +132,7 @@ app.post("/medical-documents", async (request, response) => {
     }
 
     const bytes = Buffer.from(encodedData, "base64");
-    if (!bytes.length || bytes.length > maxMedicalFileBytes) {
+    if (!bytes.length || bytes.length >= maxMedicalFileBytes) {
       return response.status(413).json({message: "Tệp phải nhỏ hơn 15 MB."});
     }
     const storedName = `${crypto.randomUUID()}_${safePathPart(fileName)}`;
@@ -142,7 +149,8 @@ app.post("/medical-documents", async (request, response) => {
     await fs.writeFile(absolutePath, bytes, {flag: "wx"});
 
     const document = visitReference.collection("documents").doc();
-    await document.set({
+    const write = firebaseDb.batch();
+    write.create(document, {
       elderUserId: elderId,
       visitId,
       fileName,
@@ -154,6 +162,21 @@ app.post("/medical-documents", async (request, response) => {
       storageProvider: "local_node",
       createdAt: FieldValue.serverTimestamp(),
     });
+    // Notify listeners of the visit when its document subcollection changes.
+    write.update(visitReference, {updatedAt: FieldValue.serverTimestamp()});
+    try {
+      await write.commit();
+    } catch (error) {
+      const saved = await document.get().catch(() => null);
+      if (!saved?.exists) {
+        if (saved) {
+          await fs.unlink(absolutePath).catch((cleanupError) => {
+            console.error("Không thể dọn tệp tải lên:", cleanupError.message);
+          });
+        }
+        throw error;
+      }
+    }
     return response.status(201).json({ok: true, documentId: document.id});
   } catch (error) {
     console.error("Không thể lưu tài liệu khám:", error.message);
@@ -238,6 +261,8 @@ app.post("/medical-documents/:visitId/:documentId/open", async (request, respons
     }
     const token = crypto.randomBytes(32).toString("hex");
     documentOpenTokens.set(token, {
+      uid: user.uid,
+      elderId,
       storagePath: data.storagePath,
       contentType: data.contentType,
       fileName: data.fileName,
@@ -259,6 +284,9 @@ app.get("/medical-document-open/:token", async (request, response) => {
     return response.status(410).send("Liên kết đã hết hạn.");
   }
   try {
+    if (!(await canAccessElder(entry.uid, entry.elderId))) {
+      return response.status(403).send("Bạn không có quyền xem tài liệu.");
+    }
     const prefix = "medical_documents/";
     const storagePath = String(entry.storagePath || "").replaceAll("\\", "/");
     if (!storagePath.startsWith(prefix)) throw new Error("Đường dẫn không hợp lệ.");
@@ -330,10 +358,8 @@ async function processSosAlert(alertDocument) {
         .get();
       tokenDocuments.push(...result.docs);
     }
-    const tokens = [...new Set(
-      tokenDocuments.map((doc) => doc.data().token).filter(Boolean),
-    )];
-    if (tokens.length === 0) {
+    const batches = sosDeviceBatches(tokenDocuments);
+    if (batches.length === 0) {
       await alertRef.update({
         notificationStatus: "no_registered_device",
         notificationProcessedAt: FieldValue.serverTimestamp(),
@@ -346,9 +372,8 @@ async function processSosAlert(alertDocument) {
     let successCount = 0;
     let failureCount = 0;
     const invalidTokens = new Set();
-    for (let index = 0; index < tokens.length; index += 500) {
-      const tokenBatch = tokens.slice(index, index + 500);
-      const result = await firebaseMessaging.sendEachForMulticast({
+    for (const {tokens: tokenBatch, loop} of batches) {
+      const result = await firebaseMessaging.sendEachForMulticast(sosStartPayload({
         tokens: tokenBatch,
         notification: {
           title: "CẢNH BÁO SOS KHẨN CẤP",
@@ -369,7 +394,7 @@ async function processSosAlert(alertDocument) {
           },
         },
         apns: {payload: {aps: {sound: "default"}}},
-      });
+      }, loop));
       successCount += result.successCount;
       failureCount += result.failureCount;
       result.responses.forEach((response, responseIndex) => {
@@ -415,6 +440,19 @@ function startSosWatcher() {
         .filter((change) => change.type === "added" || change.type === "modified")
         .forEach((change) => void processSosAlert(change.doc));
     }, (error) => console.error("Bộ theo dõi SOS bị lỗi:", error.message));
+}
+
+function startSosStatusWatcher() {
+  let initialized = false;
+  return firebaseDb.collection("sos_alerts").onSnapshot((snapshot) => {
+    // Skip old alerts when the Node server restarts.
+    if (!initialized) { initialized = true; return; }
+    for (const change of snapshot.docChanges()) {
+      if (change.type !== "modified") continue;
+      void stopSosAlarm(firebaseDb, firebaseMessaging, change.doc.id, change.doc.data())
+        .catch((error) => console.error("Không thể gửi lệnh dừng chuông SOS:", error.message));
+    }
+  }, (error) => console.error("Bộ theo dõi trạng thái SOS bị lỗi:", error.message));
 }
 
 async function processAppointmentNotification(appointmentDocument) {
@@ -507,42 +545,50 @@ app.post("/otp/send", async (request, response) => {
   if (!validEmail(email)) {
     return response.status(400).json({message: "Email không hợp lệ."});
   }
-  const previous = entries.get(email);
-  if (previous && Date.now() - previous.sentAt < resendDelayMs) {
-    return response.status(429).json({message: "Vui lòng đợi 60 giây trước khi gửi lại mã."});
+  if (sendingCodes.has(email)) {
+    return response.status(429).json({message: "Mã đang được gửi. Vui lòng đợi."});
   }
-
+  sendingCodes.add(email);
   try {
-    await firebaseAuth.getUserByEmail(email);
-    return response.status(409).json({message: "Email đã được sử dụng."});
-  } catch (error) {
-    if (error.code !== "auth/user-not-found") {
-      console.error("Không thể kiểm tra email Firebase:", error.message);
-      return response.status(500).json({
-        message: "Không thể kiểm tra email. Vui lòng thử lại.",
-      });
+    const previous = entries.get(email);
+    if (previous && Date.now() - previous.sentAt < resendDelayMs) {
+      return response.status(429).json({message: "Vui lòng đợi 60 giây trước khi gửi lại mã."});
     }
-  }
 
-  const code = crypto.randomInt(0, 1000000).toString().padStart(6, "0");
-  try {
-    await transporter.sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
-      to: email,
-      subject: "Mã xác thực GeriatricCare",
-      text: `Mã xác thực của bạn là ${code}. Mã có hiệu lực trong 10 phút.`,
-      html: `<p>Mã xác thực GeriatricCare của bạn:</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px">${code}</p><p>Mã có hiệu lực trong 10 phút và chỉ dùng được một lần.</p>`,
-    });
-    entries.set(email, {
-      codeHash: hashCode(email, code),
-      expiresAt: Date.now() + lifetimeMs,
-      sentAt: Date.now(),
-      attempts: 0,
-    });
-    return response.json({ok: true, expiresInSeconds: 600});
-  } catch (error) {
-    console.error("Không thể gửi OTP:", error.message);
-    return response.status(500).json({message: "Không thể gửi email. Hãy kiểm tra Gmail App Password."});
+    try {
+      await firebaseAuth.getUserByEmail(email);
+      return response.status(409).json({message: "Email đã được sử dụng."});
+    } catch (error) {
+      if (error.code !== "auth/user-not-found") {
+        console.error("Không thể kiểm tra email Firebase:", error.message);
+        return response.status(500).json({
+          message: "Không thể kiểm tra email. Vui lòng thử lại.",
+        });
+      }
+    }
+
+    const code = crypto.randomInt(0, 1000000).toString().padStart(6, "0");
+    try {
+      await transporter.sendMail({
+        from: process.env.SMTP_FROM || process.env.SMTP_USER,
+        to: email,
+        subject: "Mã xác thực GeriatricCare",
+        text: `Mã xác thực của bạn là ${code}. Mã có hiệu lực trong 10 phút.`,
+        html: `<p>Mã xác thực GeriatricCare của bạn:</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px">${code}</p><p>Mã có hiệu lực trong 10 phút và chỉ dùng được một lần.</p>`,
+      });
+      entries.set(email, {
+        codeHash: hashCode(email, code),
+        expiresAt: Date.now() + lifetimeMs,
+        sentAt: Date.now(),
+        attempts: 0,
+      });
+      return response.json({ok: true, expiresInSeconds: 600});
+    } catch (error) {
+      console.error("Không thể gửi OTP:", error.message);
+      return response.status(500).json({message: "Không thể gửi email. Hãy kiểm tra Gmail App Password."});
+    }
+  } finally {
+    sendingCodes.delete(email);
   }
 });
 
@@ -558,12 +604,14 @@ app.post("/otp/verify", (request, response) => {
     return response.status(410).json({message: "Mã OTP đã hết hạn."});
   }
   if (entry.attempts >= 5) {
-    entries.delete(email);
-    return response.status(429).json({message: "Bạn đã nhập sai quá nhiều lần."});
+    return response.status(429).json({message: "Bạn đã nhập sai quá nhiều lần. Vui lòng lấy mã mới."});
   }
   const suppliedHash = hashCode(email, code);
   if (!crypto.timingSafeEqual(entry.codeHash, suppliedHash)) {
     entry.attempts += 1;
+    if (entry.attempts >= 5) {
+      return response.status(429).json({message: "Bạn đã nhập sai quá nhiều lần. Vui lòng lấy mã mới."});
+    }
     return response.status(400).json({message: "Mã xác thực không chính xác."});
   }
   entries.delete(email);
@@ -579,6 +627,7 @@ setInterval(() => {
 app.listen(port, "0.0.0.0", () => {
   console.log(`GeriatricCare OTP server đang chạy tại http://0.0.0.0:${port}`);
   startSosWatcher();
+  startSosStatusWatcher();
   startAppointmentWatcher();
   console.log("Đã bật theo dõi SOS và gửi thông báo FCM.");
   console.log("Đã bật thông báo phân công lịch khám.");

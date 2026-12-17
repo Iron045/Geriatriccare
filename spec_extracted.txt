@@ -1,0 +1,803 @@
+ bỘ GIÁO DỤC VÀ ĐÀO TẠO
+BỘ NÔNG NGHIỆP VÀ Môi Trường
+TRƯỜNG ĐẠI HỌC THỦY LỢI
+
+
+
+họ và tên: Nguyễn Bá Thành
+
+
+ Xây dựng ứng dụng hỗ trợ chăm sóc sóc khỏe người cao tuổi Geriatriccare
+
+
+
+
+
+
+ĐỒ ÁN TỐT NGHIỆP
+
+
+HÀ NỘI, NĂM 2026
+bỘ GIÁO DỤC VÀ ĐÀO TẠO
+BỘ NÔNG NGHIỆP VÀ Môi Trường
+TRƯỜNG ĐẠI HỌC THỦY LỢI
+
+
+HỌ VÀ TÊN: NGUYỄN BÁ THÀNH
+
+
+
+
+
+Xây dựng ứng dụng hỗ trợ chăm sóc sóc khỏe người cao tuổi Geriatriccare 
+
+
+
+
+
+
+Ngành : Kỹ thuật phần mềm
+
+Mã số: 2251172499
+
+
+
+NGƯỜI HƯỚNG DẪN 
+1. Nguyễn Thị Thu Hương
+
+
+
+
+HÀ NỘI, NĂM 2026
+GÁY BÌA ĐỒ ÁN TỐT NGHIỆP
+HỌ VÀ TÊN: NGUYỄN BÁ THÀNH                   ĐỒ ÁN TỐT NGHIỆP                                         HÀ NỘI, NĂM 2026HỌ VÀ TÊN: NGUYỄN BÁ THÀNH                   ĐỒ ÁN TỐT NGHIỆP                                         HÀ NỘI, NĂM 2026
+HỌ VÀ TÊN: NGUYỄN BÁ THÀNH                   ĐỒ ÁN TỐT NGHIỆP                                         HÀ NỘI, NĂM 2026
+HỌ VÀ TÊN: NGUYỄN BÁ THÀNH                   ĐỒ ÁN TỐT NGHIỆP                                         HÀ NỘI, NĂM 2026
+
+
+
+LỜI CAM ĐOAN
+Tác giả xin cam đoan đây là Đồ án tốt nghiệp bản thân tác giả. Các kết quả trong Đồ án tốt nghiệp này là trung thực, và không sao chép từ bất kỳ một nguồn nào và dưới bất kỳ hình thức nào.Việc tham khảo các nguồn tài liệu đã được thực hiện trích dẫn và ghi nguồn tài liệu tham khảo đúng quy định.
+
+                Tác giả Đồ án tốt nghiệp
+                                       Chữ ký
+
+                               Nguyễn Bá Thành
+
+
+LỜI CảM ƠN
+Em xin chân thành cảm ơn quý thầy cô đã tận giảng dạy và truyền đạt những kiến thức quý báu trong suốt quá trình học tập.
+Đặc biệt, em xin gửi lời cảm ơn sâu sắc đến cô Nguyễn Thị Thu Hương đã tận tình hướng dẫn, góp ý và hỗ trợ em hoàn thành đồ án tốt nghiệp này.
+Do kiến thức và kinh nghiệp còn hạn chế, đồ án vẫn còn những thiếu sót. Em rất mong nhận được sự góp ý của các thầy cô để có thể rút kinh nghiệm và hoàn thiện hơn trong tương lai ạ.
+Em xin chân thành cảm ơn.
+
+
+MỤC LỤC
+DANH MỤC CÁC HÌNH ẢNHvi
+DANH MỤC BẢNG BIỂUvii
+DANH MỤC CÁC TỪ VIẾT TẮT VÀ GIẢI THÍCH CÁC THUẬT NGỮviii
+CHƯƠNG 1 GIỚI THIỆU BÀI TOÁN1
+1.1 Lý do chọn đề tài1
+1.2 Khảo sát các hệ thống hiện có1
+Medisafe1
+CareClinic3
+Life3604
+Kết luận5
+1.3 Mục tiêu, phạm vi6
+1.3.1 Mục tiêu đề tài6
+1.3.2 Phạm vi đề tài7
+1.4 Mô tả tổng quan bài toán7
+CHƯƠNG 2 GIỚI THIỆU CÁC CÔNG NGHỆ, KĨ THUẬT SỬ DỤNG9
+2.1 Dart9
+2.2 Flutter9
+2.3 Kiến trúc Clean Architiveture10
+2.4 Nền tảng dịch vụ Firebase11
+2.5 Máy chủ và môi trường thực thi Node.Js11
+CHƯƠNG 3 PHÂN TÍCH THIẾT KẾ HỆ THỐNG13
+3.1 Sơ đồ phân ra chức năng13
+3.2 Sơ đồ Usecare14
+3.2.1 Usecase phân rã chi tiết tác nhân người cao tuổi15
+3.2.2 Usecase phân rã chi tiết tác nhân người thân16
+3.3 Bảng đặc tả usecase16
+3.3.1 Usecase đăng ký16
+3.3.2 Usecase đăng nhập18
+3.3.3 Usecase đăng xuất18
+3.3.4 Usecase chỉnh sửa thông tin19
+3.3.5 Usecase gửi cánh báo SOS20
+3.3.6 Usecase tiếp nhận và xử lý cảnh báo21
+3.3.7 Usecase ghi chỉ số huyết áp22
+3.3.8 Usecase theo dõi lịch sử huyết áp23
+3.3.9 Usecase thiết lập lịch uống thuốc24
+3.3.10 Usecase nhắc nhở và theo dõi lịch uống thuốc25
+3.3.11 Usecase ghi nhận nhật ký uống thuốc25
+3.3.12 Usecase liên kết và quản lý người chăm sóc26
+3.3.13 Usecase quản lý lịch khám gia đình27
+3.3.14 Usecase quản lý hồ sơ khám29
+3.3.15 Usecase xem vị trí người cao tuổi31
+3.4 Biểu đồ hoạt động32
+3.4.1 Biểu đồ hoạt động đăng ký32
+3.4.2 Biểu đồ hoạt động đăng nhập33
+3.4.3 Biểu đồ hoạt động đăng xuất34
+3.4.4 Biểu đồ hoạt động chỉnh sửa thông tin35
+3.4.5 Biểu đồ hoạt động gửi cảnh báo SOS36
+3.4.6 Biểu đồ hoạt động tiếp nhận và xử lý cảnh báo37
+3.4.7 Biểu đồ hoạt động xem vị trí người cao tuổi37
+3.4.8 Biểu đồ hoạt động ghi chỉ số huyết áp38
+3.4.9 Biểu đồ hoạt động theo dõi lịch sử huyết áp39
+3.4.10 Biểu đồ hoạt động thiết lập lịch uống thuốc40
+3.4.11 Biểu đồ hoạt động nhắc nhở và theo dõi lịch uống thuốc40
+3.4.12 Biểu đồ hoạt động ghi nhận nhật ký uống thuốc40
+3.4.13 Biểu đồ hoạt động liên kết và quản lý người chăm sóc40
+3.4.14 Biểu đồ hoạt động quản lý lịch khám gia đình40
+3.4.15 Biểu đồ hoạt động quản lý hồ sơ khám40
+3.5 Biểu đồ tuần tự40
+3.5.1 Biểu đồ tuần tự đăng ký40
+3.5.2 Biểu đồ tuần tự đăng nhập40
+3.5.3 Biểu đồ tuần tự đăng xuất40
+3.5.4 Biểu đồ tuần tự chỉnh sửa thông tin40
+3.5.5 Biểu đồ tuần tự gửi cảnh báo SOS40
+3.5.6 Biểu đồ tuần tự tiếp nhận và xử lý cảnh báo40
+3.5.7 Biểu đồ tuần tự xem vị trí người cao tuổi40
+3.5.8 Biểu đồ tuần tự ghi chỉ số huyết áp40
+3.5.9 Biểu đồ tuần tự theo dõi lịch sử huyết áp40
+3.5.10 Biểu đồ tuần tự thiết lập lịch uống thuốc40
+3.5.11 Biểu đồ tuần tự nhắc nhở và theo dõi lịch uống thuốc40
+3.5.12 Biểu đồ tuần tự ghi nhận nhật ký uống thuốc40
+3.5.13 Biểu đồ tuần tự liên kết và quản lý người chăm sóc40
+3.5.14 Biểu đồ tuần tự quản lý lịch khám gia đình40
+3.5.15 Biểu đồ hoạt động quản lý hồ sơ khám40
+TÀI LIỆU THAM KHẢO41
+PHỤ LỤC43
+
+
+DANH MỤC CÁC HÌNH ẢNH
+Hình 1.1: Trang chủ hệ thống Medisafe1
+Hình 1.2: Trang chủ hệ thống CareClinic3
+Hình 1.3: Trang chủ hệ thống Life3604
+Hình 3.1: Sơ đồ phân rã chức năng13
+Hình 3.2: Biểu đồ usecase tổng quát13
+
+
+DANH MỤC BẢNG BIỂU
+
+
+
+DANH MỤC CÁC TỪ VIẾT TẮT VÀ GIẢI THÍCH CÁC THUẬT NGỮ
+
+
+
+
+GIỚI THIỆU BÀI TOÁN 
+Lý do chọn đề tài
+Trong những năm gần đây, số lượng người cao tuổi ngày càng tăng, kéo theo nhu cầu chăm sóc và theo dõi sức khỏe cũng lớn hơn. Tuy nhiên, người thân không phải lúc nào cũng có thể ở bên để hỗ trợ thường xuyên, đặc biệt khi phải đi làm hoặc sống xa.
+Người cao tuổi có thể quên lịch uống thuốc, chưa theo dõi sức khỏe đều đặn hoặc gặp khó khăn khi sử dụng các ứng dụng phức tạp. Bên cạnh đó, các thông tin như lịch dùng thuốc, huyết áp và vị trí thường được quản lý riêng lẻ, khiến người thân khó nắm bắt tình trạng một cách đầy đủ và kịp thời.
+Từ những vấn đề trên, cần có một giải pháp tập trung, dễ sử dụng, vừa hỗ trợ người cao tuổi thực hiện các hoạt động chăm sóc sức khỏe hằng ngày, vừa giúp người thân theo dõi từ xa đó là Geriatriccare_ ứng dụng hỗ trợ chăm sóc sức khỏe người cao tuổi.
+Khảo sát các hệ thống hiện có
+Ở phần này, ĐATN tiến hành khảo sát một số hệ thống có liên quan đến quản lý sức khỏe, nhắc uống thuốc và theo dõi vị trí. Qua đó làm rõ những ưu điểm, hạn chế và khoảng trống còn tồn tại, từ đó định hướng các chức năng cần thiết cho hệ thống được xây dựng.
+Medisafe
+
+Hình 1.1: Trang chủ hệ thống Medisafe
+Mô tả:
+Medisafe [1] là ứng dụng quản lý thuốc và nhắc lịch uống thuốc dành cho người dùng cần sử dụng thuốc thường xuyên (giao diện trang chủ hệ thống Medisafe được minh hoạc trong hình 1.1). Ứng dụng cho phép thiết lập lịch dùng thuốc, ghi nhận việc đã uống hoặc bỏ lỡ liều, theo dõi quá trình sử dụng thuốc và kết nối với người thân thông qua chức năng Medfriend. Khi người dùng bỏ lỡ liều thuốc, người thân có thể nhận được thông báo để hỗ trợ nhắc nhở.
+Các tác nhân trong hệ thống:
+Người sử dụng thuốc
+Người thân/người chăm sóc
+Các chức năng chính:
+Quản lý danh sách thuốc, thiết lập lịch uống thuốc, nhắc uống thuốc, ghi nhận liều đã uống hoặc bỏ lỡ, theo dõi mức độ tuân thủ dùng thuốc, cảnh báo tương tác thuốc, tạo báo cáo và chia sẻ thông tin với người thân.
+Ưu điểm:
+Quản lý thuốc chuyên sâu: Hỗ trợ nhiều lịch dùng thuốc và theo dõi việc tuân thủ điều trị.
+Hỗ trợ người chăm sóc: Người thân có thể được thông báo khi người dùng bỏ lỡ liều thuốc.
+Theo dõi quá trình dùng thuốc: Cung cấp báo cáo theo ngày, tuần và tháng để người dùng theo dõi lịch sử sử dụng thuốc.
+Cảnh báo tương tác thuốc: Hỗ trợ cảnh báo một số tương tác có thể xảy ra giữa các loại thuốc.
+Nhược điểm:
+Tập trung chủ yếu vào quản lý thuốc, chưa phải một hệ thống chăm sóc người cao tuổi toàn diện.
+Chức năng theo dõi vị trí và hỗ trợ định vị người cao tuổi không phải trọng tâm của ứng dụng.
+Việc quản lý các chỉ số sức khỏe và tình huống khẩn cấp còn tách biệt so với nhu cầu chăm sóc tổng thể.
+CareClinic
+
+Hình 1.2: Trang chủ hệ thống CareClinic
+Mô tả:
+CareClinic [2] là ứng dụng quản lý sức khỏe cá nhân cho phép người dùng theo dõi thuốc, triệu chứng, các chỉ số sức khỏe, lịch khám và nhiều hoạt động chăm sóc khác trên cùng một nền tảng (giao diện trang chủ hệ thống CareClinic được minh họa trong hình 1.2). Ứng dụng cũng hỗ trợ hồ sơ gia đình và chia sẻ dữ liệu với người chăm sóc hoặc nhân viên y tế.
+Các tác nhân trong hệ thống:
+Người dùng/người bệnh
+Người thân/người chăm sóc
+Nhân viên y tế
+Các chức năng chính:
+Theo dõi thuốc, nhắc lịch uống thuốc, theo dõi triệu chứng, ghi nhận huyết áp, nhịp tim, đường huyết, cân nặng và các chỉ số khác; quản lý lịch khám; tạo nhật ký sức khỏe; quản lý hồ sơ gia đình; tạo báo cáo và chia sẻ dữ liệu với người chăm sóc hoặc bác sĩ.
+
+Ưu điểm:
+Theo dõi sức khỏe khá toàn diện: Kết hợp thuốc, triệu chứng, chỉ số sức khỏe và lịch khám trong một hệ thống.
+Hỗ trợ chăm sóc theo nhóm: Người thân và người chăm sóc có thể cùng theo dõi thông tin sức khỏe.
+Theo dõi nhiều chỉ số: Hỗ trợ huyết áp, nhịp tim, đường huyết, nhiệt độ, cân nặng và các dữ liệu sức khỏe khác.
+Báo cáo sức khỏe: Có khả năng tổng hợp dữ liệu để chia sẻ với nhân viên y tế.
+Nhược điểm:
+Có nhiều chức năng nên giao diện và quy trình sử dụng có thể phức tạp đối với một bộ phận người cao tuổi.
+Định vị và theo dõi vị trí người cao tuổi không phải chức năng trọng tâm.
+Hướng đến quản lý sức khỏe cá nhân nói chung hơn là một hệ thống được thiết kế riêng cho việc kết nối người cao tuổi với người thân.
+Life360
+
+Hình 1.3: Trang chủ hệ thống Life360
+
+Mô tả:
+Life360 [3] là ứng dụng hỗ trợ kết nối và đảm bảo an toàn cho các thành viên trong gia đình thông qua chia sẻ vị trí. Người dùng có thể tạo nhóm gia đình, xem vị trí của các thành viên trên bản đồ, nhận thông báo khi họ đến hoặc rời khỏi một địa điểm và gửi tín hiệu SOS trong tình huống khẩn cấp.
+Các tác nhân trong hệ thống:
+Thành viên gia đình
+Người thân/người chăm sóc
+Các chức năng chính:
+Chia sẻ vị trí theo thời gian thực, lịch sử vị trí, thông báo khi đến hoặc rời khỏi một khu vực, cảnh báo khi không đến địa điểm dự kiến, kiểm tra trạng thái pin và gửi cảnh báo SOS kèm vị trí.
+Ưu điểm:
+Theo dõi vị trí hiệu quả: Các thành viên trong gia đình có thể xem vị trí của nhau trên bản đồ theo thời gian thực.
+Cảnh báo theo khu vực: Có thể gửi thông báo khi thành viên đến hoặc rời khỏi những địa điểm đã thiết lập.
+Hỗ trợ tình huống khẩn cấp: SOS có thể gửi cảnh báo và vị trí tới thành viên trong nhóm và liên hệ khẩn cấp.
+Phù hợp với theo dõi từ xa: Giúp gia đình biết được vị trí của người thân mà không cần liên tục gọi điện kiểm tra.
+Nhược điểm:
+Chủ yếu tập trung vào vị trí và an toàn, không phải quản lý sức khỏe.
+Không tập trung vào quản lý thuốc và lịch uống thuốc.
+Không cung cấp hệ thống theo dõi các chỉ số sức khỏe như huyết áp theo hướng chăm sóc người cao tuổi.
+Một số chức năng nâng cao phụ thuộc vào gói dịch vụ trả phí.
+Kết luận
+Qua quá trình khảo sát các hệ thống hiện có, có thể thấy mỗi ứng dụng đều có những thế mạnh riêng trong việc hỗ trợ chăm sóc và theo dõi người dùng. Medisafe nổi bật với chức năng quản lý và nhắc lịch uống thuốc, CareClinic hỗ trợ theo dõi nhiều thông tin sức khỏe trên cùng một nền tảng, trong khi Life360 tập trung mạnh vào chia sẻ vị trí và đảm bảo an toàn cho các thành viên trong gia đình.
+Tuy nhiên, các ứng dụng trên chủ yếu tập trung vào từng nhóm chức năng riêng biệt và chưa hoàn toàn đáp ứng đồng thời nhu cầu theo dõi sức khỏe, quản lý thuốc, vị trí và hỗ trợ chăm sóc người cao tuổi trong một hệ thống thống nhất. Vì vậy, đề tài hướng đến xây dựng một ứng dụng tích hợp các chức năng cần thiết trên cùng một nền tảng, đồng thời chú trọng giao diện đơn giản, dễ sử dụng và khả năng kết nối giữa người cao tuổi, người thân và người chăm sóc sức khỏe.
+Mục tiêu, phạm vi
+Dựa trên những vấn đề thực tế đã xác định và kết quả khảo sát các hệ thống hiện có, tiến hành xác định mục tiêu và phạm vi triển khai nhằm làm rõ định hướng xây dựng hệ thống, các chức năng cần thực hiện, đối tượng sử dụng và giới hạn của đề tài. Nội dung cụ thể được trình bày như sau:
+1.3.1 Mục tiêu đề tài
+Mục tiêu của đề tài là xây dựng một ứng dụng hỗ trợ chăm sóc và theo dõi sức khỏe người cao tuổi từ xa, giúp tăng khả năng kết nối giữa người cao tuổi, người thân và người chăm sóc sức khỏe.
+Các mục tiêu cụ thể gồm:
+Khảo sát nhu cầu chăm sóc người cao tuổi từ xa và xác định yêu cầu của từng nhóm người dùng.
+Xây dựng hệ thống có giao diện đơn giản, dễ sử dụng, phù hợp với người cao tuổi.
+Hỗ trợ quản lý và theo dõi một số thông tin sức khỏe cơ bản như huyết áp, lịch sử theo dõi sức khỏe và tình trạng sử dụng thuốc.
+Hỗ trợ quản lý thuốc, thiết lập lịch uống thuốc và gửi thông báo nhắc nhở.
+Hỗ trợ chia sẻ và theo dõi vị trí nhằm giúp người chăm sóc có thể hỗ trợ người cao tuổi khi cần thiết.
+Xây dựng cơ chế thông báo khi có tình huống bất thường hoặc cần hỗ trợ.
+Phân quyền người dùng phù hợp với các vai trò: người cao tuổi, người chăm sóc.
+Áp dụng các công nghệ Flutter/Dart, Riverpod và Firebase kết hợp Clean Architecture để xây dựng hệ thống có cấu trúc rõ ràng, dễ bảo trì và mở rộng.
+Thiết lập các quy tắc bảo mật, quản lý quyền truy cập và nhật ký thao tác nhằm bảo vệ dữ liệu người dùng.
+1.3.2 Phạm vi đề tài
+Đề tài tập trung phát triển ứng dụng di động hỗ trợ chăm sóc và theo dõi sức khỏe người cao tuổi, phục vụ ba nhóm người dùng chính:
+Người cao tuổi: sử dụng ứng dụng để theo dõi thông tin sức khỏe, nhận nhắc nhở uống thuốc, quản lý lịch dùng thuốc và sử dụng các chức năng hỗ trợ khi cần.
+Người chăm sóc: theo dõi tình trạng sức khỏe, lịch uống thuốc, vị trí và nhận các thông báo liên quan đến người cao tuổi.
+Mô tả tổng quan bài toán
+Bài toán đặt ra là xây dựng một hệ thống hỗ trợ chăm sóc và theo dõi sức khỏe người cao tuổi từ xa. Hệ thống phục vụ ba nhóm người dùng chính gồm: người cao tuổi, người chăm sóc 
+Người cao tuổi có thể sử dụng ứng dụng để theo dõi các thông tin sức khỏe, nhận nhắc nhở uống thuốc, cập nhật vị trí và gửi yêu cầu hỗ trợ khi cần thiết. Người chăm sóc có thể theo dõi tình trạng sức khỏe, lịch dùng thuốc, vị trí và nhận thông báo khi có dấu hiệu bất thường. 
+Hệ thống hướng đến việc tập trung các thông tin cần thiết trên một ứng dụng duy nhất, giúp quá trình theo dõi và chăm sóc người cao tuổi thuận tiện, liên tục và kịp thời hơn, đồng thời bảo đảm phân quyền và an toàn đối với dữ liệu người dùng.
+
+Chương 1 đã trình bày tổng quan về bài toán chăm sóc và theo dõi sức khỏe người cao tuổi từ xa, bao gồm lý do lựa chọn đề tài, khảo sát một số hệ thống hiện có, mục tiêu, phạm vi và mô tả tổng quan bài toán. Qua đó, chương đã làm rõ nhu cầu thực tế, những hạn chế của các giải pháp hiện có và định hướng xây dựng ứng dụng GeriatricCare nhằm hỗ trợ kết nối giữa người cao tuổi, người chăm sóc.
+Các nội dung còn lại của đồ án được trình bày trong các chương tiếp theo như sau: Chương 2 trình bày cơ sở lý thuyết, công nghệ và công cụ được sử dụng trong quá trình phát triển hệ thống; Chương 3 tập trung phân tích yêu cầu và thiết kế hệ thống; Chương 4 trình bày quá trình xây dựng, triển khai và kiểm thử các chức năng của ứng dụng; Chương 5 tổng kết kết quả đạt được, những hạn chế còn tồn tại và định hướng phát triển trong tương lai.
+
+GIỚI THIỆU CÁC CÔNG NGHỆ, KĨ THUẬT SỬ DỤNG
+Sau khi xác định bài toán, mục tiêu và phạm vi của đề tài, chương này trình bày cơ sở lý thuyết về các công nghệ, kiến trúc và công cụ được sử dụng trong quá trình xây dựng hệ thống GeriatricCare. Nội dung chương 2 tập trung vào ngôn ngữ lập trình Dart, framework Flutter, kiến trúc Clean Architecture và nền tảng Firebase phục vụ xác thực người dùng, lưu trữ và quản lý dữ liệu, xử lý nghiệp vụ và gửi thông báo. Bên cạnh đó, chương cũng giới thiệu các công cụ hỗ trợ quản lý mã nguồn và môi trường phát triển. Đây là cơ sở để triển khai các chức năng của hệ thống, đáp ứng yêu cầu chăm sóc và theo dõi sức khỏe người cao tuổi từ xa.
+Dart
+Dart [4] là ngôn ngữ lập trình hướng đối tượng, tối ưu cho phát triển ứng dụng phía client do Google nghiên cứu và phát triển, nhằm nâng cao hiệu suất lập trình và tối ưu hóa trải nghiệm phát triển ứng dụng đa nền tảng từ một tập mã nguồn duy nhất.
+Các đặc tính kỹ thuật cốt lõi:
+Sound Type System
+Sound Null Safety
+Lập trình đồng thời dựa trên Isolate
+Xử lý bất đồng bộ
+Cơ chế biên dịch và Runtime:
+Biên dịch linh hoạt: Hỗ trợ biên dịch JIT, AOT và biên dịch sang JavaScript/WebAssembly cho nền tảng Web.
+Quản lý bộ nhớ: Dart sử dụng cơ chế thu gom rác tự động (GC) để thu hồi bộ nhớ của các đối tượng không còn khả năng truy cập. 
+Flutter
+Flutter [5] là một bộ công cụ mã nguồn mở do Google phát triển, cho phép tạo ra các ứng dụng đa nền tảng (iOS, Android, Web, Windows, macOS, Linux) với hiệu năng cao từ một tập mã nguồn duy nhất. Hoạt động dựa trên nền tảng ngôn ngữ và môi trường thực thi của Dart.
+Kiến trúc phân tầng:
+Tầng thứ nhất Flutter framework: Được xây dựng chủ yếu bằng dart, cung cấp các thành phần như Animation, Gestures, Rendering và Widgets, cùng thư viện giao diện Material và Cupertino để phát triển ứng dụng.
+Tầng thứ hai Flutter engine: Được viết chủ yếu bằng C++, chịu trách nhiệm kết xuất đồ họa, xử lý bố cục văn bản, cung cấp các chức năng nền tảng và môi trường thực thi Dart trên những nền tảng sử dụng Dart runtime.
+Tầng thứ ba Flutter Embedder: Đảm nhiệm việc tích hợp Flutter với hệ điều hành, khởi tạo môi trường chạy, tiếp nhận sự kiện đầu vào và phối hợp với các dịch vụ nền tảng.
+Mô hình Giao diện Phản ứng và Widget:
+Reactive UI: Giao diện được mô tả theo công thức (UI = f(state)); khi trạng thái thay đổi, Flutter xây dựng lại các widget liên quan để giao diện phản ánh dữ liệu mới
+Khái niệm Widget: là các thành phần cơ bản dùng để mô tả cấu trúc, bố cục và nội dung giao diện. Flutter cung cấp nhiều loại Widget, tiêu biểu là ba loại: StatelessWidget(xây dựng các thành phần không cần quản lý trạng thái thay đổi nội bộ); StatefulWidget(dùng cho các thành phần có trạng thái thay đổi theo tương tác hoặc dữ liệu) và InheritedWidget(truyền dữ liệu từ widget cha đến widget con trong cây giao diện).
+Kiến trúc Clean Architiveture
+Clean Architecture [6] là mẫu kiến trúc phần mềm do Robert C. Martin đề xuất. Mục tiêu cốt lõi của Clean Architecture là tách biệt logic nghiệp vụ khỏi các yếu tố kỹ thuật bên ngoài như giao diện người dùng (UI), cơ sở dữ liệu (Database), hay các framework lập trình giúp mã nguồn dễ kiểm thử, bảo trì và mở rộng.
+Quy tắc phụ thuộc (Dependency Rule):
+Nguyên tắc quan trọng nhất của Clean Architecture là các tầng logic nghiệp vụ bên trong không phụ thuộc trực tiếp vào các tầng bên ngoài.
+Các tầng kiến trúc cốt lõi:
+Entities: Tầng trung tâm chứa các đối tượng nghiệp vụ và quy tắc của hệ thống.
+Use Cases :Tầng chứa các quy tắc nghiệp vụ đặc thụ trong ứng dụng, điều phối luồng dữ liệu của các Entities.
+Interface Adapters: Tầng đóng vai trò chuyển đổi dữ liệu từ dạng thuận tiện cho Use Cases sang dạng phù hợp cho các cơ chế bên ngoài.
+Frameworks và Drivers: Tầng ngoài cùng chứa các công cụ và chi tiết kỹ thuật như giao diện Flutter/Web, cơ sở dữ liệu, giao thức mạng và thiết bị phần cứng.
+Nền tảng dịch vụ Firebase
+Firebase [7] là nền tảng Backend-as-a-Service (BaaS) do Google vận hành. Firebase cung cấp hệ sinh thái dịch vụ phía máy chủ được đóng gói sẵn dưới dạng API/SDK, hỗ trợ lập trình viên xử lý các tác vụ liên quan đến backend và tối ưu thời gian phát triển 
+Các dịch vụ trọng tâm trong dự án
+Firebase Authentication: Hệ thống xác thực người dùng, hỗ trợ nhiều phương thức như Email/password, số điện thoại…
+Cloud Firestore và Realtime Database: Cơ sở dữ liệu NoSQL lưu trữ trên đám mây, hỗ trợ đồng bộ dữ liệu theo thời gian thực giữa server và các thiết bị client kết nối.
+Firebase Cloud Messaging: Dịch vụ gửi thông báo đẩy đa nền tảng độ tin cậy cao và chi phí tối ưu.
+Cloud Storage và Cloud Functions: Hỗ trợ lưu trữ các tệp phương tiện  và thực thi mã serverless chạy theo sự kiện trên hạ tầng Google.
+Máy chủ và môi trường thực thi Node.Js
+Node.js [8] là môi trường thực thi JavaScript đa nền tảng, mã nguồn mở, cho phép chạy JavaScript phía máy chủ mà không cần thông qua trình duyệt web. Node.js được xây dựng trên V8 JavaScript Engine của Google Chrome, hỗ trợ phát triển các ứng dụng máy chủ và API.
+Đặc tính kỹ thuật nổi bật:
+Kiến trúc bất đồng bộ Non-blocking I/O: Khác với các mô hình máy chủ truyền thống cấp phát một luồng cho mỗi kết nối, Node.js xử lý các tác vụ vào/ra mà không phải chờ từng tác vụ hoàn thành mới tiếp nhận yêu cầu tiếp theo.
+Vòng lặp sự kiện và Libuv: Node.js sử dụng vòng lặp sự kiện kết hợp với thư viện libuv để quản lý các hoạt động bất đồng bộ và hỗ trợ xử lý nhiều kết nối đồng thời mà không cần tạo một luồng riêng cho mỗi kết nối.
+Hệ sinh thái NPM: Kho quản lý gói thư viện lớn nhất thế giới, cung cấp hàng triệu thư viện hỗ trợ xây dựng nhanh chóng các ứng dụng Web API, Microservices và ứng dụng thời gian thực.
+
+PHÂN TÍCH THIẾT KẾ HỆ THỐNG
+Sơ đồ phân ra chức năng
+
+Hình 3.1: Sơ đồ phân rã chức năng
+Sơ đồ Usecare
+
+Hình 3.2: Biểu đồ usecase tổng quát
+Usecase phân rã chi tiết tác nhân người cao tuổi
+
+Usecase phân rã chi tiết tác nhân người thân
+Ngoài các usecase kế thừa từ tác nhân người cao tuổi người thân còn có các usecase độc lập sau: 
+ 
+Bảng đặc tả usecase
+Usecase đăng ký
+UsecaseID
+UC01
+Tên usecase
+Đăng ký
+Tác nhân
+Người cao tuổi, Người chăm sóc
+Tiền điều kiện
+Thiết bị có kết nối mạng Internet; số điện thoại và email chưa từng được đăng ký trong hệ thống.
+Luồng sự kiện chính
+Người dùng mở ứng dụng và chọn chức năng “Đăng ký”.
+Hệ thống hiển thị biểu mẫu đăng ký.
+Người dùng nhập số điện thoại, email, mật khẩu, họ tên, giới tính và vai trò.
+Người dùng chọn “Gửi mã xác thực”.
+Hệ thống kiểm tra thông tin, sau đó gửi mã gồm 6 chữ số đến email đã nhập. Mã có hiệu lực trong 10 phút.
+Người dùng mở email, lấy mã và nhập vào màn hình xác nhận.
+Người dùng chọn “Hoàn tất đăng ký”.
+Hệ thống kiểm tra mã xác nhận và tạo tài khoản.
+Hệ thống lưu thông tin người dùng và thông báo đăng ký thành công.
+Ràng buộc
+Họ và tên: bắt buộc, tối thiểu 2 ký tự sau khi bỏ khoảng trắng ở đầu và cuối; chưa quy định độ dài tối đa.
+Email: bắt buộc, phải có dạng địa chỉ email hợp lệ; hệ thống chuyển email về chữ thường khi xử lý.
+Số điện thoại: bắt buộc, đúng 10 chữ số và bắt đầu bằng số 0; chỉ nhận chữ số.
+Mật khẩu: bắt buộc, đúng 6 chữ số; không nhận chữ cái hoặc ký tự đặc biệt.
+Vai trò: bắt buộc chọn một trong ba lựa chọn: Người cao tuổi, Con cái hoặc Người chăm sóc.
+Giới tính: bắt buộc chọn Nam, Nữ hoặc Khác.
+Mã xác nhận: bắt buộc, đúng 6 chữ số; có hiệu lực 10 phút, được gửi lại sau 60 giây và tối đa 5 lần nhập sai.
+Luồng thay thế
+6A1: Nếu chưa nhận được email, người dùng có thể yêu cầu gửi lại mã sau thời gian chờ.
+Luồng ngoại lệ
+4E1 (Email đã được sử dụng): Hệ thống thông báo email đã tồn tại và yêu cầu dùng email khác hoặc đăng nhập.
+4E2 (Số điện thoại đã được sử dụng): Hệ thống thông báo số điện thoại đã tồn tại.
+3E1 (Thông tin không hợp lệ): Hệ thống chỉ rõ nội dung còn thiếu hoặc chưa đúng để người dùng sửa lại.
+7E1 (Mã xác nhận sai, hết hạn hoặc nhập sai quá số lần cho phép): Hệ thống thông báo và yêu cầu lấy mã mới.
+E1 (Mất kết nối): Hệ thống thông báo không thể tiếp tục và giữ lại thông tin đã nhập nếu màn hình còn mở.
+Usecase đăng nhập
+UsecaseID
+UC02
+Tên usecase
+Đăng nhập
+Tác nhân
+Người cao tuổi, Người chăm sóc
+Tiền điều kiện
+Người dùng đã có tài khoản trên hệ thống.
+Luồng sự kiện chính
+Người dùng mở ứng dụng và chọn “Đăng nhập”.
+Người dùng nhập số điện thoại và mật khẩu đã đăng ký.
+Người dùng chọn nút “Đăng nhập”.
+Hệ thống kiểm tra thông tin tài khoản.
+Nếu thông tin chính xác, hệ thống tải hồ sơ và xác định vai trò của người dùng.
+Hệ thống mở màn hình chính phù hợp với vai trò đã đăng ký.
+Ràng buộc
+Số điện thoại: bắt buộc, đúng 10 chữ số và bắt đầu bằng số 0.
+Mật khẩu: bắt buộc, đúng 6 chữ số.
+Không chấp nhận để trống một trong hai trường.
+Luồng ngoại lệ
+3E1 (Sai số điện thoại hoặc mật khẩu): Hệ thống thông báo thông tin đăng nhập không chính xác.
+4E1 (Tài khoản không tồn tại): Hệ thống thông báo chưa tìm thấy tài khoản tương ứng.
+4E2 (Mất kết nối): Hệ thống thông báo không thể đăng nhập và cho phép thử lại.
+Usecase đăng xuất
+UsecaseID
+UC03
+Tên usecase
+Đăng xuất
+Tác nhân
+Người cao tuổi, Người chăm sóc
+Tiền điều kiện
+Người dùng đang đăng nhập trong ứng dụng.
+Luồng sự kiện chính
+Người dùng mở mục “Cài đặt”.
+Người dùng chọn “Đăng xuất”.
+Hệ thống hiển thị thông báo xác nhận.
+Người dùng chọn “Đăng xuất”.
+Hệ thống kết thúc phiên sử dụng trên thiết bị.
+Ứng dụng chuyển về màn hình đăng nhập.
+Luồng thay thế
+- 4A1: Nếu người dùng chọn “Hủy”, hệ thống đóng thông báo và giữ nguyên màn hình đang sử dụng.
+Luồng ngoại lệ
+- 4E1 (Không thể đăng xuất): Hệ thống thông báo lỗi; người dùng có thể thử lại.
+Usecase chỉnh sửa thông tin
+UsecaseID
+UC04
+Tên usecase
+Chỉnh sửa thông tin
+Tác nhân
+Người cao tuổi, Người chăm sóc
+Tiền điều kiện
+Người dùng đã đăng nhập và hồ sơ cá nhân đã được tạo.
+Luồng sự kiện chính
+Người dùng mở mục “Cài đặt”.
+Người dùng chọn chức năng “Chỉnh sửa hồ sơ”.
+Hệ thống hiển thị họ tên và giới tính hiện tại.
+Người dùng thay đổi họ tên hoặc giới tính.
+Người dùng chọn “Lưu thay đổi”.
+Hệ thống kiểm tra thông tin vừa nhập.
+Nếu thông tin hợp lệ, hệ thống lưu thay đổi và hiển thị thông báo thành công.
+Ràng buộc
+Họ và tên: bắt buộc, tối thiểu 2 ký tự sau khi bỏ khoảng trắng ở đầu và cuối; chưa quy định độ dài tối đa.
+Giới tính: bắt buộc chọn một trong ba lựa chọn: Nam, Nữ hoặc Khác.
+Chỉ cho phép chỉnh sửa họ tên và giới tính; không có trường sửa email hoặc số điện thoại.
+Luồng thay thế
+5A1: Người dùng chọn “Hủy” để đóng biểu mẫu và giữ nguyên thông tin cũ.
+Luồng ngoại lệ
+5E1 (Họ tên bị bỏ trống hoặc quá ngắn): Hệ thống yêu cầu nhập lại họ tên.
+6E1 (Không lưu được thông tin): Hệ thống thông báo lỗi và giữ lại nội dung người dùng vừa nhập.
+Usecase gửi cánh báo SOS
+UsecaseID
+UC05
+Tên usecase
+Gửi cánh báo SOS
+Tác nhân
+Người cao tuổi, Cảm biến gia tốc
+Tiền điều kiện
+Người cao tuổi đã đăng nhập; ứng dụng đang được sử dụng trên thiết bị có kết nối Internet để gửi cảnh báo.
+Luồng sự kiện chính
+Người cao tuổi chọn nút “SOS” trên màn hình.
+Trường hợp thiết bị phát hiện dấu hiệu té ngã, ứng dụng hiển thị thông báo hỏi người dùng có cần trợ giúp hay không.
+Người cao tuổi xác nhận cần trợ giúp hoặc không phản hồi trong thời gian đếm ngược.
+Hệ thống ghi nhận cảnh báo cùng thời điểm xảy ra.
+Hệ thống lấy vị trí hiện tại nếu thiết bị cho phép.
+Hệ thống gửi thông báo đến những người chăm sóc đã liên kết với tài khoản người cao tuổi.
+Ứng dụng hiển thị thông báo đã gửi cảnh báo.
+Luồng thay thế
+3A1: Nếu người cao tuổi chọn “Tôi vẫn ổn” trong thời gian đếm ngược, ứng dụng đóng thông báo té ngã và không gửi cảnh báo.
+Luồng ngoại lệ
+5E1 (Không lấy được vị trí): Hệ thống vẫn gửi cảnh báo và thông báo rằng chưa có thông tin vị trí.
+6E1 (Không có kết nối Internet): Hệ thống thông báo chưa gửi được cảnh báo và hiển thị lựa chọn gọi cấp cứu 115.
+6E2 (Không có người chăm sóc đã liên kết): Hệ thống vẫn ghi nhận cảnh báo nhưng không có người chăm sóc để nhận thông báo.
+Usecase tiếp nhận và xử lý cảnh báo
+UsecaseID
+UC06
+Tên usecase
+Tiếp nhận và xử lý cảnh báo
+Tác nhân
+Người chăm sóc 
+Tiền điều kiện
+Đã liên kết với người cao tuổi và có cảnh báo SOS đang chờ xử lý từ người cao tuổi đã liên kết.
+Luồng sự kiện chính
+Người chăm sóc nhận thông báo có cảnh báo SOS.
+Người chăm sóc mở thông báo để xem cảnh báo.
+Hệ thống hiển thị tên người cao tuổi, số điện thoại và vị trí.
+Người chăm sóc chọn “Tiếp nhận” để xác nhận mình sẽ xử lý cảnh báo.
+Hệ thống ghi nhận người đầu tiên tiếp nhận và thông báo cho những người chăm sóc liên quan để tránh nhiều người cùng xử lý một cảnh báo.
+Người chăm sóc thực hiện ngay hành động cần thiết: gọi cho người cao tuổi, gọi cấp cứu 115 hoặc mở bản đồ để đến vị trí.
+Sau khi đã liên hệ hoặc hỗ trợ người cao tuổi, người chăm sóc chọn “Kết thúc cảnh báo”.
+Người chăm sóc chọn kết quả hỗ trợ và có thể nhập ghi chú ngắn.
+Hệ thống lưu kết quả, kết thúc cảnh báo và thông báo cho những người chăm sóc liên quan.
+Ràng buộc
+Kết quả hỗ trợ: bắt buộc chọn một trong ba lựa chọn: Đã an toàn, Đã đưa đến cơ sở y tế hoặc Báo động nhầm.
+Ghi chú: không bắt buộc, tối đa 300 ký tự; có thể để trống.
+Luồng thay thế
+3A1: Nếu cảnh báo không có vị trí, người chăm sóc vẫn có thể gọi cho người cao tuổi hoặc gọi cấp cứu 115.
+6A1: Nếu người chăm sóc không liên lạc được với người cao tuổi, người chăm sóc có thể gọi cấp cứu 115 hoặc nhờ người ở gần hỗ trợ.
+6A2: Người chăm sóc có thể mở bản đồ để tìm đường đến vị trí người cao tuổi.
+8A1: Nếu chưa thể xác định đầy đủ kết quả hỗ trợ, người chăm sóc nhập ghi chú ngắn về tình hình đã biết trước khi kết thúc cảnh báo.
+Luồng ngoại lệ
+4E1: Cảnh báo đã được người chăm sóc khác tiếp nhận; hệ thống hiển thị đang xử lý và thông tin cảnh báo mới nhất.
+2E1: Cảnh báo đã được kết thúc hoặc hủy; hệ thống chỉ hiển thị thông tin mới nhất và không cho xử lý tiếp.
+9E1: Không lưu được kết quả hỗ trợ; hệ thống thông báo lỗi và giữ cảnh báo ở trạng thái đang chờ kết thúc để người chăm sóc thử lại.
+Usecase ghi chỉ số huyết áp
+UsecaseID
+UC07
+Tên usecase
+Ghi chỉ số huyết áp
+Tác nhân
+Người cao tuổi
+Tiền điều kiện
+Người cao tuổi đã đăng nhập vào ứng dụng.
+Luồng sự kiện chính
+Người cao tuổi mở mục “Nhật ký sức khỏe”.
+Người dùng chọn “Ghi chỉ số”.
+Hệ thống hiển thị màn hình nhập kết quả đo.
+Người dùng nhập chỉ số huyết áp trên và huyết áp dưới.
+Người dùng chọn “Lưu kết quả đo”.
+Hệ thống kiểm tra hai chỉ số, trong đó chỉ số trên phải lớn hơn chỉ số dưới.
+Hệ thống lưu kết quả đo, đánh giá mức độ và hiển thị hướng dẫn phù hợp.
+Người dùng có thể xem lại các lần đo đã lưu trong lịch sử.
+Ràng buộc
+Huyết áp trên: số nguyên từ 70 đến 250.
+Huyết áp dưới: số nguyên từ 40 đến 150.
+Huyết áp trên phải lớn hơn huyết áp dưới.
+Luồng ngoại lệ
+4E1: Chỉ số nằm ngoài khoảng cho phép hoặc chỉ số trên không lớn hơn chỉ số dưới; hệ thống yêu cầu kiểm tra và nhập lại.
+6E1: Không thể lưu kết quả; hệ thống thông báo lỗi và cho phép thử lại.
+Usecase theo dõi lịch sử huyết áp
+UsecaseID
+UC08
+Tên usecase
+Theo dõi lịch sử huyết áp
+Tác nhân
+Người cao tuổi, Người chăm sóc
+Tiền điều kiện
+Người dùng đã đăng nhập vào hệ thống
+Luồng sự kiện chính
+Người dùng mở mục “Nhật ký sức khỏe”.
+Hệ thống tải các lần đo huyết áp đã lưu.
+Hệ thống hiển thị biểu đồ hai đường thể hiện chỉ số huyết áp trên và huyết áp dưới trong tối đa 7 lần đo gần nhất.
+Hệ thống hiển thị danh sách các lần đo, sắp xếp từ mới nhất đến cũ nhất.
+Người dùng chọn một lần đo để xem thông tin chi tiết và mức đánh giá.
+Luồng ngoại lệ
+2E1 (Chưa có dữ liệu): Hệ thống hiển thị thông báo chưa có kết quả đo và hướng dẫn người dùng ghi chỉ số lần đầu.
+2E2 (Không tải được dữ liệu): Hệ thống thông báo lỗi và cho phép tải lại.
+Usecase thiết lập lịch uống thuốc
+UsecaseID
+UC09
+Tên usecase
+Thiết lập lịch uống thuốc
+Tác nhân
+Người chăm sóc
+Tiền điều kiện
+Người dùng đã đăng nhập vào ứng dụng.
+Luồng sự kiện chính
+Người dùng mở mục “Thuốc”.
+Người dùng chọn chức năng thêm thuốc.
+Người dùng nhập tên thuốc, liều dùng và hướng dẫn uống thuốc.
+Người dùng chọn một hoặc nhiều khung giờ uống trong ngày và ngày bắt đầu sử dụng.
+Người dùng có thể chọn ngày kết thúc nếu có.
+Người dùng chọn “Lưu thuốc”.
+Hệ thống kiểm tra thông tin và lưu lịch uống thuốc.
+Ứng dụng thiết lập các lần nhắc uống thuốc theo những khung giờ đã chọn.
+Ràng buộc
+Tên thuốc: bắt buộc.
+Liều lượng: bắt buộc chọn số nguyên từ 1 đến 20 viên.
+Hướng dẫn uống: không bắt buộc; mặc định là “Uống sau ăn”.
+Ngày bắt đầu: bắt buộc chọn từ ngày hiện tại trở về sau.
+Giờ uống: bắt buộc chọn một giờ trong ngày; mỗi lịch thuốc hiện chỉ lưu một khung giờ.
+Luồng thay thế
+2A: Người dùng có thể mở một lịch thuốc đã có để thay đổi thông tin hoặc chọn “Dừng thuốc” khi không còn sử dụng lịch đó.
+Luồng ngoại lệ
+3E1 (Thiếu tên thuốc hoặc giờ uống): Hệ thống yêu cầu bổ sung thông tin còn thiếu.
+7E1 (Không lưu được lịch): Hệ thống thông báo lỗi và giữ lại thông tin đã nhập.
+Usecase nhắc nhở và theo dõi lịch uống thuốc
+UsecaseID
+UC10
+Tên usecase
+Nhắc nhở và theo dõi lịch uống thuốc
+Tác nhân
+Người cao tuổi, Người chăm sóc
+Tiền điều kiện
+Người cao tuổi đã có lịch uống thuốc còn hiệu lực.
+Luồng sự kiện chính
+Hệ thống kiểm tra các lịch uống thuốc đang được sử dụng.
+Đến giờ đã chọn, ứng dụng gửi thông báo nhắc người cao tuổi uống thuốc.
+Người cao tuổi mở mục “Thuốc” để xem các lần uống trong ngày.
+Các lần uống được sắp xếp theo giờ đã cài đặt.
+Người chăm sóc đã liên kết có thể mở phần theo dõi để xem lịch uống thuốc của người cao tuổi.
+Luồng ngoại lệ
+1E1 (Lịch thuốc đã dừng hoặc chưa đến ngày bắt đầu): Ứng dụng không tạo lời nhắc cho lịch đó.
+Usecase ghi nhận nhật ký uống thuốc
+UsecaseID
+UC11
+Tên usecase
+Ghi nhận nhật ký uống thuốc
+Tác nhân
+Người cao tuổi
+Tiền điều kiện
+Người cao tuổi có lịch uống thuốc trong ngày.
+Luồng sự kiện chính
+Người cao tuổi mở mục “Thuốc”.
+Hệ thống hiển thị các lần uống thuốc trong ngày.
+Sau khi uống thuốc, người cao tuổi chọn “Đã uống” tại lần uống tương ứng.
+Hệ thống ghi nhận thời điểm người dùng xác nhận.
+Ứng dụng cập nhật lần uống thành đã uống.
+Người chăm sóc đã liên kết có thể xem thông tin vừa được cập nhật.
+Hệ thống kiểm tra các lần uống đã quá giờ 5 tiếng mà chưa được xác nhận và ghi nhận là bỏ lỡ.
+Luồng ngoại lệ
+4E1 (Không lưu được): Hệ thống thông báo lỗi và cho phép người dùng thử lại.
+Usecase liên kết và quản lý người chăm sóc
+UsecaseID
+UC12
+Tên usecase
+Liên kết và quản lý người chăm sóc
+Tác nhân
+Người chăm sóc, người cao tuổi
+Tiền điều kiện
+Người dùng đã đăng ký tài khoản trong hệ thống.
+Luồng sự kiện chính
+Người chăm sóc mở mục “Liên hệ”.
+Người chăm sóc nhập số điện thoại của người cao tuổi và chọn gửi yêu cầu.
+Hệ thống kiểm tra tài khoản theo số điện thoại đã nhập.
+Hệ thống gửi yêu cầu đến tài khoản người cao tuổi.
+Người cao tuổi mở mục “Liên hệ” để xem yêu cầu đang chờ.
+Người cao tuổi chọn “Chấp nhận”.
+Nếu người cao tuổi chấp nhận, hệ thống ghi nhận hai tài khoản đã liên kết.
+Hệ thống hiển thị danh sách người chăm sóc đã liên kết cho người cao tuổi và danh sách người cao tuổi đã liên kết cho người chăm sóc.
+Người dùng chọn một người trong danh sách để xem thông tin liên hệ được hiển thị.
+Ràng buộc
+Số điện thoại người cao tuổi: bắt buộc, đúng 10 chữ số và bắt đầu bằng số 0.
+Luồng thay thế
+4A1: Khi yêu cầu còn đang chờ phản hồi, người gửi có thể hủy yêu cầu.
+6A1: Người cao tuổi chọn “Từ chối”; hệ thống không tạo liên kết.
+Luồng ngoại lệ
+3E1: Không tìm thấy số điện thoại; hệ thống thông báo chưa có tài khoản phù hợp.
+3E2: Tài khoản được chọn không phải tài khoản người cao tuổi; hệ thống không cho gửi yêu cầu.
+3E3: Hai tài khoản đã liên kết hoặc đang có yêu cầu chờ; hệ thống không tạo yêu cầu trùng.
+6E1: Yêu cầu không còn hiệu lực; hệ thống thông báo và tải lại danh sách yêu cầu.
+8E1: Không tải được danh sách người chăm sóc; hệ thống thông báo lỗi và cho phép tải lại.
+Usecase quản lý lịch khám gia đình
+UsecaseID
+UC13
+Tên usecase
+Quản lý lịch khám gia đình
+Tác nhân
+Người chăm sóc
+Tiền điều kiện
+Người chăm sóc đã liên kết với tài khoản người cao tuổi.
+Luồng sự kiện chính
+Người chăm sóc mở mục “Lịch khám”.
+Người chăm sóc chọn “Thêm lịch”.
+Người chăm sóc nhập nội dung khám, tên bệnh viện hoặc cơ sở y tế, khoa khám, ngày giờ và ghi chú cần thiết.
+Người chăm sóc có thể chọn người dự kiến đưa người cao tuổi đi khám.
+Người chăm sóc chọn “Lưu”.
+Hệ thống kiểm tra thông tin và tạo lịch khám.
+Lịch khám được hiển thị trong danh sách để các thành viên liên quan theo dõi.
+Với lịch chưa có người phụ trách, một thành viên chọn “Tôi sẽ đưa đi”.
+Hệ thống kiểm tra lịch vẫn chưa có người nhận và ghi nhận người vừa chọn là người phụ trách.
+Nếu người phụ trách không thể tiếp tục, họ chọn “Nhờ người khác”; hệ thống bỏ tên người phụ trách và đưa lịch về tình trạng chưa có người nhận.
+Người phụ trách mở lịch khám và chọn “Hoàn thành” sau khi đã đến hoặc qua thời gian hẹn.
+Hệ thống kiểm tra người thao tác có phải người phụ trách và cập nhật lịch thành đã hoàn thành.
+Ứng dụng mở phần thêm hồ sơ khám và điền sẵn tên cơ sở y tế cùng ngày khám nếu có thông tin.
+Ràng buộc
+Nội dung khám: bắt buộc, không được để trống; chưa quy định độ dài tối đa.
+Bệnh viện/Cơ sở khám: bắt buộc, không được để trống; chưa quy định độ dài tối đa.
+Khoa khám: không bắt buộc; chưa quy định độ dài tối đa.
+Người đưa đi khám: phải chọn một người chăm sóc đã liên kết.
+Thời gian khám: bắt buộc chọn thời điểm sau thời điểm hiện tại; ngày được chọn trong phạm vi tối đa 10 năm kể từ hiện tại.
+Ghi chú chuẩn bị: không bắt buộc, hiển thị tối đa 3 dòng; chưa đặt giới hạn số ký tự.
+Luồng thay thế
+10A1: Sau khi lịch được trả lại, một thành viên khác có thể nhận lịch.
+13A1: Người dùng có thể bỏ qua việc thêm hồ sơ khám và thực hiện sau.
+Luồng ngoại lệ
+3E1: Thiếu nội dung khám hoặc thời gian khám; hệ thống yêu cầu bổ sung.
+4E1: Thời gian khám đã qua; hệ thống yêu cầu chọn thời gian trong tương lai.
+8E1: Lịch đã có người nhận; hệ thống thông báo lịch đã được thành viên khác đảm nhận.
+10E1: Người dùng không phải người đang phụ trách; hệ thống không cho phép trả lại lịch.
+11E1: Chưa đến thời gian hẹn; hệ thống chưa cho phép hoàn thành lịch.
+12E1: Lịch đã được hoàn thành hoặc không còn tồn tại; hệ thống tải lại thông tin mới nhất.
+6E1: Không lưu được lịch; hệ thống thông báo lỗi và giữ lại thông tin đã nhập.
+Usecase quản lý hồ sơ khám
+UsecaseID
+UC14
+Tên usecase
+Quản lý hồ sơ khám
+Tác nhân
+Người chăm sóc
+Tiền điều kiện
+Người chăm sóc đã liên kết với tài khoản người cao tuổi.
+Luồng sự kiện chính
+Người dùng mở mục “Hồ sơ khám”.
+Hệ thống hiển thị các lần khám đã lưu, sắp xếp từ gần nhất đến cũ nhất.
+Người dùng chọn “Thêm hồ sơ”.
+Người dùng nhập ngày khám, tên bệnh viện, khoa khám, tên bác sĩ, chẩn đoán, kết luận và ghi chú nếu có.
+Người dùng có thể nhập ngày tái khám.
+Người dùng chọn “Lưu”.
+Hệ thống kiểm tra thông tin và lưu hồ sơ khám.
+Người dùng mở một hồ sơ khám và chọn chức năng thêm tài liệu.
+Người dùng chọn hình ảnh hoặc tệp PDF từ thiết bị.
+Hệ thống kiểm tra loại tệp và dung lượng, sau đó lưu tài liệu vào hồ sơ khám đã chọn.
+Người dùng chọn một hồ sơ trong danh sách để xem thông tin chi tiết và các tài liệu đính kèm.
+Ràng buộc
+Ngày khám: bắt buộc, từ hiện tại trở về trước.
+Bệnh viện: bắt buộc, không được để trống.
+Chẩn đoán: bắt buộc, không được để trống.
+Kết luận/Ghi chú: không bắt buộc, hiển thị tối đa 3 dòng; chưa đặt giới hạn số ký tự.
+Khoa khám và tên bác sĩ: hiện không có ô nhập trong biểu mẫu đang triển khai.
+Tài liệu đính kèm: chỉ nhận ảnh hoặc PDF; dung lượng tệp phải nhỏ hơn 15 MB. Tên tệp không được để trống.
+Ngày tái khám: hiện chưa có ô nhập trong biểu mẫu đang triển khai.
+Luồng ngoại lệ
+4E1: Thiếu ngày khám, cơ sở y tế hoặc chẩn đoán; hệ thống yêu cầu bổ sung.
+4E2: Ngày khám ở tương lai; hệ thống yêu cầu kiểm tra lại ngày khám.
+7E1: Không có quyền thêm hồ sơ cho tài khoản đã chọn; hệ thống từ chối thao tác.
+7E2: Không lưu được hồ sơ; hệ thống thông báo lỗi và giữ lại nội dung đã nhập.
+9E1: Loại tệp không được hỗ trợ; hệ thống chỉ chấp nhận hình ảnh hoặc PDF.
+9E2: Tệp lớn hơn 15 MB; hệ thống thông báo tệp vượt quá dung lượng cho phép.
+10E1: Không có quyền truy cập hoặc không tải được tệp; hệ thống thông báo lỗi.
+11E1: Tài liệu không còn hoặc không mở được; hệ thống thông báo tài liệu hiện không thể xem.
+Usecase xem vị trí người cao tuổi
+UsecaseID
+UC15
+Tên usecase
+Xem vị trí người cao tuổi
+Tác nhân
+Người chăm sóc
+Tiền điều kiện
+Người chăm sóc đã liên kết với tài khoản người cao tuổi.
+Luồng sự kiện chính
+Người cao tuổi đăng nhập và mở ứng dụng.
+Ứng dụng lấy vị trí hiện tại của thiết bị theo chu kỳ khoảng 5 phút.
+Hệ thống lưu vị trí và thời điểm cập nhật.
+Người chăm sóc mở màn hình chính của tài khoản gia đình đã liên kết.
+Hệ thống hiển thị vị trí gần nhất của người cao tuổi nếu có dữ liệu.
+Người chăm sóc xem thời điểm cập nhật để biết vị trí đang hiển thị có mới hay không.
+Luồng ngoại lệ
+2E1: Người dùng chưa cho phép truy cập vị trí; ứng dụng không thể lấy vị trí.
+2E2: Thiết bị mất kết nối hoặc không lấy được vị trí; hệ thống không cập nhật vị trí mới.
+5E1: Chưa có dữ liệu vị trí; hệ thống thông báo không thể hiển thị vị trí hiện tại.
+Biểu đồ hoạt động
+Biểu đồ hoạt động đăng ký
+
+Biểu đồ hoạt động đăng nhập
+
+Biểu đồ hoạt động đăng xuất
+
+Biểu đồ hoạt động chỉnh sửa thông tin
+
+Biểu đồ hoạt động gửi cảnh báo SOS
+
+Biểu đồ hoạt động tiếp nhận và xử lý cảnh báo
+
+Biểu đồ hoạt động ghi chỉ số huyết áp
+
+Biểu đồ hoạt động theo dõi lịch sử huyết áp
+
+Biểu đồ hoạt động thiết lập lịch uống thuốc
+
+Biểu đồ hoạt động nhắc nhở và theo dõi lịch uống thuốc
+
+Biểu đồ hoạt động ghi nhận nhật ký uống thuốc
+
+Biểu đồ hoạt động liên kết và quản lý người chăm sóc
+
+Biểu đồ hoạt động quản lý lịch khám gia đình
+
+Biểu đồ hoạt động quản lý hồ sơ khám
+
+Biểu đồ hoạt động xem vị trí người cao tuổi
+
+
+Biểu đồ tuần tự
+Biểu đồ tuần tự đăng ký
+Biểu đồ tuần tự đăng nhập
+Biểu đồ tuần tự đăng xuất
+Biểu đồ tuần tự chỉnh sửa thông tin
+Biểu đồ tuần tự gửi cảnh báo SOS
+Biểu đồ tuần tự tiếp nhận và xử lý cảnh báo
+Biểu đồ tuần tự ghi chỉ số huyết áp
+Biểu đồ tuần tự theo dõi lịch sử huyết áp
+Biểu đồ tuần tự thiết lập lịch uống thuốc
+Biểu đồ tuần tự nhắc nhở và theo dõi lịch uống thuốc
+Biểu đồ tuần tự ghi nhận nhật ký uống thuốc
+Biểu đồ tuần tự liên kết và quản lý người chăm sóc
+Biểu đồ tuần tự quản lý lịch khám gia đình
+Biểu đồ hoạt động quản lý hồ sơ khám
+Biểu đồ tuần tự xem vị trí người cao tuổi
+
+
+
+
+
+
+
+
+
+
+TÀI LIỆU THAM KHẢO
+
+[1] 
+Medisafe, “MedisafeApp,” Medisafe, [Trực tuyến]. Available: https://medisafeapp.com/.
+[2] 
+CareClinic, “CareClinic – Health Tracker,” CareClinic, [Trực tuyến]. Available: https://careclinic.io/.
+[3] 
+Life360, Inc., “Life360 | International Location Sharing App,” Life360, Inc., [Trực tuyến]. Available: https://intl.life360.com/.
+[4] 
+Google, “Dart Overview,” Dart Documentation, 2026. [Trực tuyến]. Available: https://dart.dev/overview.
+[5] 
+Google, “"Flutter architectural overview",” Flutter Documentation, 2026. [Trực tuyến]. Available: https://docs.flutter.dev/resources/architectural-overview.
+[6] 
+N. Tùng, “Viblo,” 2022. [Trực tuyến]. Available: https://viblo.asia/p/tim-hieu-ve-clean-architecture-BQyJKjww4Me.
+[7] 
+Google, “"Firebase Documentation",” Google Firebase, 2026. [Trực tuyến]. Available: https://firebase.google.com/docs.
+[8] 
+M. Institute, “"Node.js Architecture, V8 Engine & Single-Threaded Event Loop",” MSK Notes, 2026. [Trực tuyến]. Available: https://www.mskinstitute.in/tutorials/nodejs-and-express-backend/nodejs-event-loop-architecture.
+[9] 
+GitHub, “"Understanding GitHub Actions",” GitHub Docs, 2026. [Trực tuyến]. Available: https://docs.github.com/articles/getting-started-with-github-actions.
+[10] 
+Microsoft, “"Visual Studio Code Documentation",” Microsoft, 2026. [Trực tuyến]. Available: https://code.visualstudio.com/docs.
+
+
+
+PHỤ LỤC

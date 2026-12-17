@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/app_error_dialog.dart';
+import '../../../../core/widgets/load_error_state.dart';
 import '../../domain/entities/account_link_request.dart';
 import '../providers/account_link_providers.dart';
 import '../widgets/emergency_phone_card.dart';
@@ -21,11 +22,9 @@ class ElderAccountLinkingPage extends ConsumerWidget {
     return SafeArea(
       child: links.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Không thể tải liên kết:\n$error'),
-          ),
+        error: (error, _) => LoadErrorState(
+          message: 'Không thể tải liên kết:\n$error',
+          onRetry: () => ref.invalidate(elderAccountLinksProvider(userId)),
         ),
         data: (items) => _ElderContactsContent(elderId: userId, links: items),
       ),
@@ -44,7 +43,11 @@ class _ElderContactsContent extends ConsumerWidget {
         .where((link) => link.status == LinkRequestStatus.accepted)
         .toList();
     final pending = links
-        .where((link) => link.status == LinkRequestStatus.pending)
+        .where(
+          (link) =>
+              link.status == LinkRequestStatus.pending &&
+              link.invitedById == null,
+        )
         .toList();
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(elderAccountLinksProvider(elderId)),
@@ -57,7 +60,7 @@ class _ElderContactsContent extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Xác nhận yêu cầu từ con cái để họ có thể theo dõi và hỗ trợ bạn.',
+            'Xác nhận yêu cầu từ người thân hoặc người chăm sóc để họ có thể hỗ trợ bạn.',
             style: TextStyle(fontSize: 18, color: AppColors.textMuted),
           ),
           const SizedBox(height: 18),
@@ -66,13 +69,13 @@ class _ElderContactsContent extends ConsumerWidget {
           if (accepted.isNotEmpty) _PrimaryContact(link: accepted.first),
           const SizedBox(height: 28),
           const Text(
-            'Người thân đã liên kết',
+            'Người thân và người chăm sóc đã liên kết',
             style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
           if (accepted.isEmpty)
             const _EmptyLinks(
-              message: 'Chưa có tài khoản con cái nào được liên kết.',
+              message: 'Chưa có người thân hoặc người chăm sóc đã liên kết.',
             )
           else
             ...accepted.map((link) => _AcceptedLinkCard(link: link)),

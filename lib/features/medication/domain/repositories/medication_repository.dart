@@ -15,7 +15,7 @@ abstract interface class MedicationRepository {
     required DateTime now,
   });
   Future<void> createSchedule(PillSchedule schedule);
-  Future<void> deleteSchedule({
+  Future<void> stopSchedule({
     required String scheduleId,
     required String elderId,
   });

@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/app_error_dialog.dart';
@@ -59,11 +61,24 @@ class _ElderSosCountdownPageState extends ConsumerState<ElderSosCountdownPage> {
               status: SosStatus.active,
               triggeredAt: DateTime.now(),
             ),
-          );
+          )
+          .timeout(const Duration(seconds: 20));
       if (mounted) setState(() => alertId = id);
       unawaited(_captureAndAttachLocation(id, locationFuture));
-    } catch (error) {
-      if (mounted) setState(() => errorMessage = error.toString());
+    } catch (error, stackTrace) {
+      debugPrint('SOS send failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      final message = switch (error) {
+        FirebaseException(code: 'permission-denied') =>
+          'Tài khoản chưa có quyền gửi SOS. Hãy đăng nhập bằng tài khoản người cao tuổi.',
+        FirebaseException(code: 'unauthenticated') =>
+          'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+        FirebaseException(code: 'unavailable' || 'deadline-exceeded') ||
+        TimeoutException() =>
+          'Chưa xác nhận được cảnh báo. Hãy kiểm tra kết nối mạng rồi thử lại.',
+        _ => error.toString(),
+      };
+      if (mounted) setState(() => errorMessage = message);
     } finally {
       if (mounted) {
         setState(() {
@@ -79,18 +94,17 @@ class _ElderSosCountdownPageState extends ConsumerState<ElderSosCountdownPage> {
     Future<SosLocationResult> locationFuture,
   ) async {
     try {
+      final repository = ref.read(sosRepositoryProvider);
       final result = await locationFuture;
       final position = result.position;
       if (position != null) {
-        await ref
-            .read(sosRepositoryProvider)
-            .updateLocation(
-              alertId: id,
-              latitude: position.latitude,
-              longitude: position.longitude,
-              accuracy: position.accuracy,
-              capturedAt: position.timestamp,
-            );
+        await repository.updateLocation(
+          alertId: id,
+          latitude: position.latitude,
+          longitude: position.longitude,
+          accuracy: position.accuracy,
+          capturedAt: position.timestamp,
+        );
       }
       if (mounted) {
         setState(() {
@@ -111,37 +125,25 @@ class _ElderSosCountdownPageState extends ConsumerState<ElderSosCountdownPage> {
   Future<void> _closeAlert(SosAlert? alert) async {
     if (closing) return;
     final id = alertId;
-    if (id == null) {
+    if (id == null || (alert != null && alert.status != SosStatus.active)) {
       Navigator.pop(context);
       return;
     }
     setState(() => closing = true);
     try {
-      if (alert != null && alert.status != SosStatus.active) {
-        await ref
-            .read(sosRepositoryProvider)
-            .resolveAlert(
-              alertId: id,
-              userId: widget.elderId,
-              resolutionType: 'safe',
-              note: 'Người cao tuổi xác nhận đã an toàn.',
-              includeResolutionDetails: false,
-            );
-      } else {
-        await ref
-            .read(sosRepositoryProvider)
-            .cancelAlert(
-              alertId: id,
-              userId: widget.elderId,
-              reason: 'Người cao tuổi hủy cảnh báo.',
-            );
-      }
+      await ref
+          .read(sosRepositoryProvider)
+          .cancelAlert(
+            alertId: id,
+            userId: widget.elderId,
+            reason: 'Người cao tuổi hủy cảnh báo.',
+          );
       if (mounted) Navigator.pop(context);
     } catch (error) {
       if (mounted) {
         await showAppErrorDialog(
           context,
-          title: 'Không thể cập nhật SOS',
+          title: 'Không thể hủy cảnh báo SOS',
           message: error,
         );
         setState(() => closing = false);
@@ -154,13 +156,12 @@ class _ElderSosCountdownPageState extends ConsumerState<ElderSosCountdownPage> {
     final currentAlert = alertId == null
         ? null
         : ref.watch(sosAlertProvider(alertId!)).asData?.value;
-    final acknowledged =
-        currentAlert != null &&
-        currentAlert.status != SosStatus.active &&
-        currentAlert.status.isOngoing;
+    final acknowledged = currentAlert?.status == SosStatus.acknowledged;
+    final cancelled = currentAlert?.status == SosStatus.cancelled;
     final sent = alertId != null;
+    final canCancel = sent && !acknowledged && !cancelled;
     return PopScope(
-      canPop: !sent || closing,
+      canPop: !canCancel || closing,
       child: Scaffold(
         backgroundColor: acknowledged ? AppColors.success : AppColors.danger,
         body: SafeArea(
@@ -190,14 +191,18 @@ class _ElderSosCountdownPageState extends ConsumerState<ElderSosCountdownPage> {
                       children: [
                         const SizedBox(height: 18),
                         Icon(
-                          acknowledged
+                          cancelled
+                              ? Icons.cancel_outlined
+                              : acknowledged
                               ? Icons.verified_user_rounded
                               : Icons.warning_rounded,
                           color: Colors.white,
                           size: compact ? 62 : 82,
                         ),
                         Text(
-                          acknowledged
+                          cancelled
+                              ? 'ĐÃ HỦY CẢNH BÁO'
+                              : acknowledged
                               ? 'ĐÃ CÓ NGƯỜI TIẾP NHẬN'
                               : sent
                               ? 'ĐÃ GỬI CẢNH BÁO'
@@ -211,8 +216,10 @@ class _ElderSosCountdownPageState extends ConsumerState<ElderSosCountdownPage> {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          acknowledged
-                              ? 'Người thân đã xác nhận và đang liên hệ với bạn.'
+                          cancelled
+                              ? 'Cảnh báo SOS đã được hủy.'
+                              : acknowledged
+                              ? 'Người thân hoặc người chăm sóc đã tiếp nhận cảnh báo.'
                               : sent
                               ? 'Cảnh báo đã được gửi đến tài khoản con cái đã liên kết.'
                               : locating
@@ -265,9 +272,14 @@ class _ElderSosCountdownPageState extends ConsumerState<ElderSosCountdownPage> {
                             icon: const Icon(Icons.refresh_rounded),
                             label: const Text('GỬI LẠI'),
                           ),
+                          OutlinedButton.icon(
+                            onPressed: _callEmergency,
+                            icon: const Icon(Icons.phone),
+                            label: const Text('GỌI CẤP CỨU 115'),
+                          ),
                           const SizedBox(height: 12),
                         ],
-                        if (sent && sentWithoutLocation && !acknowledged) ...[
+                        if (canCancel && sentWithoutLocation) ...[
                           const Text(
                             'Cảnh báo đã gửi nhưng không kèm vị trí. Hãy bật GPS và cấp quyền vị trí cho lần sau.',
                             textAlign: TextAlign.center,
@@ -275,6 +287,19 @@ class _ElderSosCountdownPageState extends ConsumerState<ElderSosCountdownPage> {
                           ),
                           const SizedBox(height: 12),
                         ],
+                        if (canCancel &&
+                            (currentAlert?.notificationStatus ==
+                                    'no_linked_child' ||
+                                currentAlert?.notificationStatus ==
+                                    'no_registered_device'))
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              'Đã ghi nhận cảnh báo nhưng chưa có người chăm sóc hoặc thiết bị nhận thông báo.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Colors.white),
+                            ),
+                          ),
                         FilledButton.icon(
                           style: FilledButton.styleFrom(
                             backgroundColor: Colors.white,
@@ -294,24 +319,22 @@ class _ElderSosCountdownPageState extends ConsumerState<ElderSosCountdownPage> {
                                   ),
                                 )
                               : Icon(
-                                  acknowledged
-                                      ? Icons.check_circle_rounded
-                                      : Icons.cancel_outlined,
+                                  canCancel
+                                      ? Icons.cancel_outlined
+                                      : Icons.close_rounded,
                                 ),
-                          label: Text(
-                            acknowledged ? 'KẾT THÚC CẢNH BÁO' : 'HỦY BÁO ĐỘNG',
-                          ),
+                          label: Text(canCancel ? 'HỦY BÁO ĐỘNG' : 'ĐÓNG'),
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          acknowledged
-                              ? 'Chỉ kết thúc khi bạn đã an toàn.'
-                              : 'Hủy nếu bạn bấm nhầm.',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 17,
+                        if (canCancel) ...[
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Hủy nếu bạn bấm nhầm.',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 17,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -322,5 +345,18 @@ class _ElderSosCountdownPageState extends ConsumerState<ElderSosCountdownPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _callEmergency() async {
+    final opened = await launchUrl(
+      Uri(scheme: 'tel', path: '115'),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened && mounted) {
+      await showAppErrorDialog(
+        context,
+        message: 'Không mở được trình quay số. Vui lòng gọi 115.',
+      );
+    }
   }
 }

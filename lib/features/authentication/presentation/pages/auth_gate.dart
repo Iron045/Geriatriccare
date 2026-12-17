@@ -18,7 +18,9 @@ class AuthGate extends ConsumerWidget {
       loading: () => const _LoadingPage(),
       error: (error, _) => _ErrorPage(message: error.toString()),
       data: (userId) {
-        if (userId == null) return const PhoneAuthPage();
+        if (userId == null) {
+          return const MedicationNotificationSync(child: PhoneAuthPage());
+        }
         final profile = ref.watch(currentProfileProvider(userId));
         return profile.when(
           loading: () => const _LoadingPage(),
@@ -26,14 +28,19 @@ class AuthGate extends ConsumerWidget {
               ? const _UnsupportedRolePage()
               : _ErrorPage(message: error.toString()),
           data: (user) {
-            if (user == null) return const PhoneAuthPage();
+            if (user == null) {
+              return const MedicationNotificationSync(child: PhoneAuthPage());
+            }
             if (user.role == UserRole.elder) {
               return MedicationNotificationSync(
+                key: ValueKey(user.id),
                 elderId: user.id,
                 child: ElderNavigationPage(userId: user.id),
               );
             }
-            return ChildNavigationPage(user: user);
+            return MedicationNotificationSync(
+              child: ChildNavigationPage(key: ValueKey(user.id), user: user),
+            );
           },
         );
       },
@@ -64,6 +71,7 @@ class _UnsupportedRolePage extends ConsumerWidget {
     ),
   );
 }
+
 class _LoadingPage extends StatelessWidget {
   const _LoadingPage();
   @override

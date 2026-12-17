@@ -246,8 +246,6 @@ class _SosAlertBanner extends ConsumerStatefulWidget {
 class _SosAlertBannerState extends ConsumerState<_SosAlertBanner> {
   bool loading = false;
 
-  String? get _childId => ref.read(authRepositoryProvider).currentUserId;
-
   Future<void> acknowledge() async {
     final childId = ref.read(authRepositoryProvider).currentUserId;
     if (childId == null || loading) return;
@@ -276,83 +274,9 @@ class _SosAlertBannerState extends ConsumerState<_SosAlertBanner> {
     }
   }
 
-  Future<void> _runAction(Future<void> Function(String childId) action) async {
-    final childId = _childId;
-    if (childId == null || loading) return;
-    setState(() => loading = true);
-    try {
-      await action(childId);
-    } catch (error) {
-      if (mounted) {
-        await showAppErrorDialog(
-          context,
-          title: 'Không thể cập nhật SOS',
-          message: error,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
-  }
-
-  Future<void> _markEnRoute() => _runAction(
-    (childId) => ref
-        .read(sosRepositoryProvider)
-        .markEnRoute(alertId: widget.alert.id, childId: childId),
-  );
-
-  Future<void> _markArrived() => _runAction(
-    (childId) => ref
-        .read(sosRepositoryProvider)
-        .markArrived(alertId: widget.alert.id, childId: childId),
-  );
-
-  Future<void> _resolve() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      barrierDismissible: true,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Kết thúc cảnh báo SOS?'),
-        content: const Text(
-          'Chỉ kết thúc khi bạn đã đến nơi và người cao tuổi đã an toàn.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Đóng'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Kết thúc'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    await _runAction(
-      (childId) => ref
-          .read(sosRepositoryProvider)
-          .resolveAlert(
-            alertId: widget.alert.id,
-            userId: childId,
-            resolutionType: 'safe',
-          ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final acknowledged = widget.alert.status != SosStatus.active;
-    final isResponder = widget.alert.acknowledgedById == _childId;
-    final color = acknowledged ? AppColors.success : AppColors.danger;
-    final statusText = switch (widget.alert.status) {
-      SosStatus.active => 'CẢNH BÁO SOS',
-      SosStatus.acknowledged => 'ĐÃ TIẾP NHẬN SOS',
-      SosStatus.enRoute => 'NGƯỜI THÂN ĐANG ĐẾN',
-      SosStatus.arrived => 'NGƯỜI THÂN ĐÃ ĐẾN',
-      SosStatus.resolved => 'ĐÃ KẾT THÚC SOS',
-      SosStatus.cancelled => 'ĐÃ HỦY SOS',
-    };
+    const color = AppColors.danger;
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 340;
@@ -382,29 +306,8 @@ class _SosAlertBannerState extends ConsumerState<_SosAlertBanner> {
                   ),
                 )
               : const Icon(Icons.done_all_rounded),
-          label: const Text('Đã tiếp nhận'),
+          label: const Text('Tiếp nhận'),
         );
-        final progressButton = switch (widget.alert.status) {
-          SosStatus.acknowledged when isResponder => OutlinedButton.icon(
-            onPressed: loading ? null : _markEnRoute,
-            style: _sosCardActionStyle(),
-            icon: const Icon(Icons.directions_car_rounded),
-            label: const Text('Tôi đang đến'),
-          ),
-          SosStatus.enRoute when isResponder => OutlinedButton.icon(
-            onPressed: loading ? null : _markArrived,
-            style: _sosCardActionStyle(),
-            icon: const Icon(Icons.location_on_rounded),
-            label: const Text('Tôi đã đến'),
-          ),
-          SosStatus.arrived when isResponder => OutlinedButton.icon(
-            onPressed: loading ? null : _resolve,
-            style: _sosCardActionStyle(),
-            icon: const Icon(Icons.task_alt_rounded),
-            label: const Text('Kết thúc cảnh báo'),
-          ),
-          _ => null,
-        };
         return Container(
           padding: EdgeInsets.all(compact ? 15 : 20),
           decoration: BoxDecoration(
@@ -424,9 +327,7 @@ class _SosAlertBannerState extends ConsumerState<_SosAlertBanner> {
               Row(
                 children: [
                   Icon(
-                    acknowledged
-                        ? Icons.verified_user_rounded
-                        : Icons.emergency_rounded,
+                    Icons.emergency_rounded,
                     color: Colors.white,
                     size: compact ? 38 : 48,
                   ),
@@ -436,7 +337,7 @@ class _SosAlertBannerState extends ConsumerState<_SosAlertBanner> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          statusText,
+                          'CẢNH BÁO SOS',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: compact ? 19 : 23,
@@ -456,21 +357,16 @@ class _SosAlertBannerState extends ConsumerState<_SosAlertBanner> {
                 ],
               ),
               const SizedBox(height: 16),
-              if (compact && (!acknowledged || progressButton != null)) ...[
+              if (compact) ...[
                 contactButton,
                 const SizedBox(height: 10),
-                if (!acknowledged) acknowledgeButton else progressButton!,
+                acknowledgeButton,
               ] else
                 Row(
                   children: [
                     Expanded(child: contactButton),
-                    if (!acknowledged) ...[
-                      const SizedBox(width: 10),
-                      Expanded(child: acknowledgeButton),
-                    ] else if (progressButton != null) ...[
-                      const SizedBox(width: 10),
-                      Expanded(child: progressButton),
-                    ],
+                    const SizedBox(width: 10),
+                    Expanded(child: acknowledgeButton),
                   ],
                 ),
               const SizedBox(height: 10),
@@ -481,7 +377,7 @@ class _SosAlertBannerState extends ConsumerState<_SosAlertBanner> {
                   side: const BorderSide(color: Colors.white, width: 2),
                 ),
                 icon: const Icon(Icons.open_in_new_rounded),
-                label: const Text('Xem trạng thái cảnh báo'),
+                label: const Text('Xem cảnh báo'),
               ),
             ],
           ),
@@ -490,12 +386,6 @@ class _SosAlertBannerState extends ConsumerState<_SosAlertBanner> {
     );
   }
 }
-
-ButtonStyle _sosCardActionStyle() => OutlinedButton.styleFrom(
-  minimumSize: const Size.fromHeight(48),
-  foregroundColor: Colors.white,
-  side: const BorderSide(color: Colors.white, width: 2),
-);
 
 class _UnlinkedHome extends StatelessWidget {
   const _UnlinkedHome({required this.childName, required this.onOpenLinks});

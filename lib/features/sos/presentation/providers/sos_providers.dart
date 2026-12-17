@@ -9,12 +9,10 @@ final sosRepositoryProvider = Provider<SosRepository>(
   (ref) => SosRepositoryImpl(ref.watch(firestoreProvider)),
 );
 
-final activeSosAlertsProvider = StreamProvider.family<List<SosAlert>, String>((
-  ref,
-  elderId,
-) {
-  return ref.watch(sosRepositoryProvider).watchActiveAlerts(elderId);
-});
+final activeSosAlertsProvider = StreamProvider.autoDispose
+    .family<List<SosAlert>, String>((ref, elderId) {
+      return ref.watch(sosRepositoryProvider).watchActiveAlerts(elderId);
+    });
 
 final sosAlertProvider = StreamProvider.family<SosAlert?, String>(
   (ref, alertId) => ref.watch(sosRepositoryProvider).watchAlert(alertId),

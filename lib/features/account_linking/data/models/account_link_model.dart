@@ -16,6 +16,7 @@ abstract final class AccountLinkModel {
       childPhone: data['childPhone'] as String? ?? '',
       childId: data['childId'] as String?,
       childName: data['childName'] as String?,
+      invitedById: data['invitedById'] as String?,
       relationship: data['relationship'] as String? ?? 'Con cái',
       status: LinkRequestStatus.values.firstWhere(
         (status) => status.name == data['status'],

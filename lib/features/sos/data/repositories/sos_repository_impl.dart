@@ -16,14 +16,27 @@ final class SosRepositoryImpl implements SosRepository {
   Future<String> sendAlert(SosAlert alert) async {
     final existingSnapshot = await _alerts
         .where('elderUserId', isEqualTo: alert.elderUserId)
-        .get();
-    final existing =
-        existingSnapshot.docs
-            .map(SosAlertModel.fromFirestore)
-            .where((item) => item.status.isOngoing)
-            .toList()
-          ..sort((a, b) => b.triggeredAt.compareTo(a.triggeredAt));
-    if (existing.isNotEmpty) return existing.first.id;
+        .get(const GetOptions(source: Source.server));
+    String? ongoingAlertId;
+    int? latestTriggeredAt;
+    for (final document in existingSnapshot.docs) {
+      final data = document.data();
+      if (SosAlertModel.statusFromFirestore(data['status']) !=
+          SosStatus.active) {
+        continue;
+      }
+      final timestamp = data['triggeredAt'];
+      final triggeredAt = timestamp is Timestamp
+          ? timestamp.microsecondsSinceEpoch
+          : null;
+      if (ongoingAlertId == null ||
+          (triggeredAt != null &&
+              (latestTriggeredAt == null || triggeredAt > latestTriggeredAt))) {
+        ongoingAlertId = document.id;
+        latestTriggeredAt = triggeredAt;
+      }
+    }
+    if (ongoingAlertId != null) return ongoingAlertId;
     final document = alert.id.isEmpty ? _alerts.doc() : _alerts.doc(alert.id);
     await document.set(SosAlertModel.toFirestore(alert));
     return document.id;
@@ -35,8 +48,14 @@ final class SosRepositoryImpl implements SosRepository {
       .snapshots()
       .map((snapshot) {
         final alerts = snapshot.docs
+            .where(
+              (document) =>
+                  SosAlertModel.statusFromFirestore(
+                    document.data()['status'],
+                  ) ==
+                  SosStatus.active,
+            )
             .map(SosAlertModel.fromFirestore)
-            .where((alert) => alert.status.isOngoing)
             .toList();
         alerts.sort((a, b) => b.triggeredAt.compareTo(a.triggeredAt));
         return alerts;
@@ -58,7 +77,6 @@ final class SosRepositoryImpl implements SosRepository {
   }) => _transition(
     alertId: alertId,
     actorId: childId,
-    allowedFrom: const {SosStatus.active},
     to: SosStatus.acknowledged,
     values: {
       'acknowledgedAt': FieldValue.serverTimestamp(),
@@ -81,129 +99,46 @@ final class SosRepositoryImpl implements SosRepository {
   });
 
   @override
-  Future<void> markEnRoute({
-    required String alertId,
-    required String childId,
-  }) => _transition(
-    alertId: alertId,
-    actorId: childId,
-    allowedFrom: const {SosStatus.acknowledged},
-    to: SosStatus.enRoute,
-    values: {'enRouteAt': FieldValue.serverTimestamp()},
-    requiredResponderId: childId,
-  );
-
-  @override
-  Future<void> markArrived({
-    required String alertId,
-    required String childId,
-  }) => _transition(
-    alertId: alertId,
-    actorId: childId,
-    allowedFrom: const {SosStatus.enRoute},
-    to: SosStatus.arrived,
-    values: {'arrivedAt': FieldValue.serverTimestamp()},
-    requiredResponderId: childId,
-  );
-
-  @override
   Future<void> cancelAlert({
     required String alertId,
     required String userId,
     required String reason,
-  }) async {
-    final allowedStatuses = <SosStatus>{
-      SosStatus.active,
-      SosStatus.acknowledged,
-      SosStatus.enRoute,
-      SosStatus.arrived,
-    };
-    try {
-      await _transition(
-        alertId: alertId,
-        actorId: userId,
-        allowedFrom: allowedStatuses,
-        to: SosStatus.cancelled,
-        values: {
-          'resolvedAt': FieldValue.serverTimestamp(),
-          'cancelledById': userId,
-          'cancellationReason': reason.trim(),
-        },
-      );
-    } on FirebaseException catch (error) {
-      if (error.code != 'permission-denied') rethrow;
-      // Tương thích rules cũ chỉ cho cập nhật trạng thái và thời gian.
-      await _transition(
-        alertId: alertId,
-        actorId: userId,
-        allowedFrom: allowedStatuses,
-        to: SosStatus.cancelled,
-        values: {'resolvedAt': FieldValue.serverTimestamp()},
-      );
-    }
-  }
-
-  @override
-  Future<void> resolveAlert({
-    required String alertId,
-    required String userId,
-    required String resolutionType,
-    String? note,
-    bool includeResolutionDetails = true,
-  }) {
-    final values = <String, Object?>{
+  }) => _transition(
+    alertId: alertId,
+    actorId: userId,
+    to: SosStatus.cancelled,
+    values: {
       'resolvedAt': FieldValue.serverTimestamp(),
-    };
-    if (includeResolutionDetails) {
-      values.addAll({
-        'resolvedById': userId,
-        'resolutionType': resolutionType,
-        'resolutionNote': note?.trim(),
-      });
-    }
-    return _transition(
-      alertId: alertId,
-      actorId: userId,
-      allowedFrom: const {
-        SosStatus.acknowledged,
-        SosStatus.enRoute,
-        SosStatus.arrived,
-      },
-      to: SosStatus.resolved,
-      values: values,
-    );
-  }
+      'cancelledById': userId,
+      'cancellationReason': reason.trim(),
+    },
+  );
 
   Future<void> _transition({
     required String alertId,
     required String actorId,
-    required Set<SosStatus> allowedFrom,
     required SosStatus to,
     required Map<String, Object?> values,
-    String? requiredResponderId,
   }) async {
     final alertRef = _alerts.doc(alertId);
-    SosStatus? previousStatus;
-    await _firestore.runTransaction((transaction) async {
+    final updated = await _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(alertRef);
       if (!snapshot.exists) throw StateError('Cảnh báo SOS không còn tồn tại.');
-      final alert = SosAlertModel.fromFirestore(snapshot);
-      if (!allowedFrom.contains(alert.status)) {
+      if (SosAlertModel.statusFromFirestore(snapshot.data()?['status']) !=
+          SosStatus.active) {
+        if (to == SosStatus.cancelled) return false;
         throw StateError('Cảnh báo đã được người khác cập nhật.');
       }
-      if (requiredResponderId != null &&
-          alert.acknowledgedById != requiredResponderId) {
-        throw StateError('Cảnh báo đã được một người thân khác tiếp nhận.');
-      }
-      previousStatus = alert.status;
       transaction.update(alertRef, {'status': to.name, ...values});
+      return true;
     });
+    if (!updated) return;
 
     // Nhật ký là dữ liệu bổ sung: không được phép làm thất bại thao tác SOS
     // chính khi rules cũ chưa hỗ trợ subcollection `events`.
     try {
       await alertRef.collection('events').add({
-        'fromStatus': previousStatus?.name ?? 'unknown',
+        'fromStatus': SosStatus.active.name,
         'toStatus': to.name,
         'actorId': actorId,
         'createdAt': FieldValue.serverTimestamp(),

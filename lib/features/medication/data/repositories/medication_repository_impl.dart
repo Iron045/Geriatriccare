@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../core/error/app_exception.dart';
 import '../../domain/entities/medication_intake.dart';
 import '../../domain/entities/medication_history_entry.dart';
 import '../../domain/entities/scheduled_medication_dose.dart';
 import '../../domain/entities/pill_schedule.dart';
+import '../../domain/medication_validation.dart';
 import '../../domain/repositories/medication_repository.dart';
 import '../models/pill_schedule_model.dart';
 
@@ -96,8 +98,6 @@ final class MedicationRepositoryImpl implements MedicationRepository {
         .where('elderUserId', isEqualTo: elderId)
         .get();
     final existingIds = existingSnapshot.docs.map((item) => item.id).toSet();
-    var batch = _firestore.batch();
-    var pendingWrites = 0;
     for (
       var day = earliest;
       !day.isAfter(today);
@@ -111,30 +111,28 @@ final class MedicationRepositoryImpl implements MedicationRepository {
         final id = _historyKey(elderId, dose.schedule.id, dose.scheduledAt);
         if (existingIds.contains(id)) continue;
         final reference = historyCollection.doc(id);
-        batch.set(reference, {
-          'elderUserId': elderId,
-          'scheduleId': dose.schedule.id,
-          'medicationName': dose.schedule.medicationName,
-          'dosage': dose.schedule.dosage,
-          'scheduledAt': Timestamp.fromDate(dose.scheduledAt),
-          'takenAt': null,
-          'status': MedicationHistoryStatus.missed.name,
-          'createdAt': FieldValue.serverTimestamp(),
+        await _firestore.runTransaction((transaction) async {
+          final current = await transaction.get(reference);
+          if (current.exists) return;
+          transaction.set(reference, {
+            'elderUserId': elderId,
+            'scheduleId': dose.schedule.id,
+            'medicationName': dose.schedule.medicationName,
+            'dosage': dose.schedule.dosage,
+            'scheduledAt': Timestamp.fromDate(dose.scheduledAt),
+            'takenAt': null,
+            'status': MedicationHistoryStatus.missed.name,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
         });
         existingIds.add(id);
-        pendingWrites++;
-        if (pendingWrites == 450) {
-          await batch.commit();
-          batch = _firestore.batch();
-          pendingWrites = 0;
-        }
       }
     }
-    if (pendingWrites > 0) await batch.commit();
   }
 
   @override
   Future<void> createSchedule(PillSchedule schedule) {
+    validateMedicationSchedule(schedule, DateTime.now());
     final collection = _firestore.collection('medication_schedules');
     final document = schedule.id.isEmpty
         ? collection.doc()
@@ -143,7 +141,7 @@ final class MedicationRepositoryImpl implements MedicationRepository {
   }
 
   @override
-  Future<void> deleteSchedule({
+  Future<void> stopSchedule({
     required String scheduleId,
     required String elderId,
   }) async {
@@ -156,7 +154,12 @@ final class MedicationRepositoryImpl implements MedicationRepository {
       if (data == null || data['elderUserId'] != elderId) {
         throw StateError('Lịch thuốc không tồn tại hoặc không hợp lệ.');
       }
-      transaction.delete(reference);
+      if (data['isActive'] == false) return;
+      transaction.update(reference, {
+        'isActive': false,
+        'stoppedAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 
@@ -169,26 +172,60 @@ final class MedicationRepositoryImpl implements MedicationRepository {
     required DateTime scheduledAt,
     required DateTime takenAt,
   }) async {
-    final key = '${elderId}_${scheduleId}_${_dateKey(scheduledAt)}';
-    final batch = _firestore.batch();
-    batch.set(_firestore.collection('medication_intakes').doc(key), {
+    final key = _historyKey(elderId, scheduleId, scheduledAt);
+    final history = _firestore.collection('medication_history').doc(key);
+    final intake = _firestore.collection('medication_intakes').doc(key);
+    final identity = {
       'elderUserId': elderId,
       'scheduleId': scheduleId,
       'scheduledAt': Timestamp.fromDate(scheduledAt),
+    };
+    final confirmed = {
+      ...identity,
       'takenAt': Timestamp.fromDate(takenAt),
       'createdAt': FieldValue.serverTimestamp(),
-    });
-    batch.set(_firestore.collection('medication_history').doc(key), {
-      'elderUserId': elderId,
-      'scheduleId': scheduleId,
-      'medicationName': medicationName,
-      'dosage': dosage,
-      'scheduledAt': Timestamp.fromDate(scheduledAt),
-      'takenAt': Timestamp.fromDate(takenAt),
-      'status': MedicationHistoryStatus.taken.name,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    await batch.commit();
+    };
+
+    // A first confirmation must also work with rules that deny reading an
+    // absent history document. Both records are still committed together.
+    final batch = _firestore.batch()
+      ..set(intake, confirmed)
+      ..set(history, {
+        ...confirmed,
+        'medicationName': medicationName,
+        'dosage': dosage,
+        'status': MedicationHistoryStatus.taken.name,
+      });
+    try {
+      await batch.commit();
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+
+      // The rules protect an existing confirmation from being overwritten.
+      // On a retry, accept only a matching confirmation saved on the server.
+      try {
+        const server = GetOptions(source: Source.server);
+        final savedHistory = (await history.get(server)).data();
+        if (savedHistory?['status'] == MedicationHistoryStatus.taken.name &&
+            identity.entries.every(
+              (entry) => savedHistory?[entry.key] == entry.value,
+            )) {
+          final savedIntake = (await intake.get(server)).data();
+          if (savedIntake?['takenAt'] is Timestamp &&
+              identity.entries.every(
+                (entry) => savedIntake?[entry.key] == entry.value,
+              )) {
+            return;
+          }
+        }
+      } on FirebaseException {
+        // Access to the records may also have been denied.
+      }
+      throw DatabaseException(
+        'Không thể ghi nhận đã uống thuốc. Hãy kiểm tra lại tài khoản và thử lại.',
+        error,
+      );
+    }
   }
 
   String _historyKey(String elderId, String scheduleId, DateTime value) =>

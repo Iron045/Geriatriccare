@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
@@ -105,10 +104,7 @@ class _VoiceRecorderPageState extends ConsumerState<VoiceRecorderPage> {
         rawBytes.setRange(offset, offset + chunk.length, chunk);
         offset += chunk.length;
       }
-      final bytes = _pcm16ToWav(
-        rawBytes,
-        sampleRate: recordingSampleRate,
-      );
+      final bytes = _pcm16ToWav(rawBytes, sampleRate: recordingSampleRate);
       setState(() {
         recording = false;
         recordedBytes = bytes.isEmpty ? null : bytes;
@@ -191,11 +187,8 @@ class _VoiceRecorderPageState extends ConsumerState<VoiceRecorderPage> {
     }
   }
 
-  Future<void> _showError(String message, Object error) => showAppErrorDialog(
-    context,
-    title: message,
-    message: error,
-  );
+  Future<void> _showError(String message, Object error) =>
+      showAppErrorDialog(context, title: message, message: error);
 
   @override
   void dispose() {

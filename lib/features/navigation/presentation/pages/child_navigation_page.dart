@@ -11,12 +11,11 @@ import '../../../account_linking/presentation/pages/child_account_linking_page.d
 import '../../../account_linking/domain/entities/account_link_request.dart';
 import '../../../account_linking/presentation/providers/account_link_providers.dart';
 import '../../../profile/presentation/pages/settings_page.dart';
-import '../../../medication/presentation/widgets/medication_notification_sync.dart';
-import '../../../medication/data/services/medication_notification_service.dart';
 import '../../../notifications/data/services/push_notification_service.dart';
 import '../../../sos/presentation/providers/sos_providers.dart';
 import '../../../sos/domain/entities/sos_alert.dart';
 import '../../../sos/presentation/pages/child_sos_alert_page.dart';
+import '../../../sos/presentation/widgets/sos_alarm.dart';
 import '../../../care/presentation/pages/child_care_page.dart';
 import '../../../appointments/presentation/pages/family_coordination_page.dart';
 import '../../../home/presentation/pages/child_home_page.dart';
@@ -37,7 +36,6 @@ class _ChildNavigationPageState extends ConsumerState<ChildNavigationPage> {
   bool _sosScreenOpen = false;
   String? _selectedElderId;
   StreamSubscription<String>? _notificationOpenedSubscription;
-  StreamSubscription<String>? _medicationReminderSubscription;
 
   @override
   void initState() {
@@ -45,12 +43,6 @@ class _ChildNavigationPageState extends ConsumerState<ChildNavigationPage> {
     final notifications = PushNotificationService.instance;
     _notificationOpenedSubscription = notifications.sosNotificationOpened
         .listen(_handleSosNotificationOpened);
-    final medicationNotifications = MedicationNotificationService.instance;
-    _medicationReminderSubscription = medicationNotifications.reminderOpened
-        .listen((_) => _openHealth(0));
-    if (medicationNotifications.consumePendingOpen()) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _openHealth(0));
-    }
     if (notifications.consumePendingSosAlertId() != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _handleSosNotificationOpened('pending');
@@ -66,7 +58,6 @@ class _ChildNavigationPageState extends ConsumerState<ChildNavigationPage> {
   @override
   void dispose() {
     _notificationOpenedSubscription?.cancel();
-    _medicationReminderSubscription?.cancel();
     super.dispose();
   }
 
@@ -95,7 +86,7 @@ class _ChildNavigationPageState extends ConsumerState<ChildNavigationPage> {
           ),
         ),
       );
-      _sosScreenOpen = false;
+      if (mounted) setState(() => _sosScreenOpen = false);
     });
   }
 
@@ -117,7 +108,7 @@ class _ChildNavigationPageState extends ConsumerState<ChildNavigationPage> {
         ),
       ),
     );
-    _sosScreenOpen = false;
+    if (mounted) setState(() => _sosScreenOpen = false);
   }
 
   void _openHealth(int tab) {
@@ -145,9 +136,6 @@ class _ChildNavigationPageState extends ConsumerState<ChildNavigationPage> {
     final accepted = acceptedLinks.isEmpty
         ? null
         : acceptedLinks[selectedIndex < 0 ? 0 : selectedIndex];
-    final sosAlerts = accepted == null
-        ? null
-        : ref.watch(activeSosAlertsProvider(accepted.elderId));
     final elderProfile = accepted == null
         ? null
         : ref.watch(currentProfileProvider(accepted.elderId)).asData?.value;
@@ -157,30 +145,27 @@ class _ChildNavigationPageState extends ConsumerState<ChildNavigationPage> {
     final elderDisplayName = accepted == null
         ? 'Chưa liên kết người thân'
         : '$elderRelationship ${accepted.elderName}';
-    if (accepted != null) {
-      ref.listen(activeSosAlertsProvider(accepted.elderId), (_, next) {
-        final alerts = next.asData?.value ?? const <SosAlert>[];
-        final activeAlerts = alerts.where(
-          (alert) => alert.status == SosStatus.active,
-        );
-        if (activeAlerts.isNotEmpty) {
-          _presentSosAlert(
-            alert: activeAlerts.first,
-            elderDisplayName: elderDisplayName,
-            elderPhone: accepted.elderPhone,
-          );
-        }
-      });
-      final currentAlerts = sosAlerts?.asData?.value ?? const <SosAlert>[];
-      final currentActive = currentAlerts.where(
+    var hasPendingSos = false;
+    final sosLinks = widget.user.role == UserRole.child
+        ? acceptedLinks
+        : [?accepted];
+    for (final link in sosLinks) {
+      final alerts = ref.watch(activeSosAlertsProvider(link.elderId));
+      final pending = alerts.asData?.value.where(
         (alert) => alert.status == SosStatus.active,
       );
-      if (currentActive.isNotEmpty) {
+      if (pending == null || pending.isEmpty) continue;
+      hasPendingSos = true;
+      for (final alert in pending) {
+        if (_presentedSosIds.contains(alert.id)) continue;
         _presentSosAlert(
-          alert: currentActive.first,
-          elderDisplayName: elderDisplayName,
-          elderPhone: accepted.elderPhone,
+          alert: alert,
+          elderDisplayName: link.elderId == accepted?.elderId
+              ? elderDisplayName
+              : link.elderName,
+          elderPhone: link.elderPhone,
         );
+        break;
       }
     }
     final shell = Scaffold(
@@ -227,7 +212,11 @@ class _ChildNavigationPageState extends ConsumerState<ChildNavigationPage> {
             initialTab: _healthTab,
             elderId: accepted?.elderId,
           ),
-          FamilyCoordinationPage(user: widget.user, elderId: accepted?.elderId),
+          FamilyCoordinationPage(
+            key: ValueKey(accepted?.elderId),
+            user: widget.user,
+            elderId: accepted?.elderId,
+          ),
           ChildAccountLinkingPage(user: widget.user),
           SettingsPage(userId: widget.user.id),
         ],
@@ -266,9 +255,10 @@ class _ChildNavigationPageState extends ConsumerState<ChildNavigationPage> {
         ],
       ),
     );
-    return accepted == null
-        ? shell
-        : MedicationNotificationSync(elderId: accepted.elderId, child: shell);
+    return SosAlarm(
+      active: widget.user.role == UserRole.child && hasPendingSos,
+      child: shell,
+    );
   }
 }
 

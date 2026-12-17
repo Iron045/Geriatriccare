@@ -7,6 +7,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'android_sos_alarm.dart';
+
 /// Registers notification tokens for children and caregivers.
 ///
 /// The SOS itself is still delivered through Firestore in the foreground;
@@ -71,6 +73,9 @@ final class PushNotificationService {
     await _authSubscription?.cancel();
     _authSubscription = _auth.authStateChanges().listen(_handleAuthChanged);
     FirebaseMessaging.onMessageOpenedApp.listen(_handleOpenedMessage);
+    FirebaseMessaging.onMessage.listen(
+      (message) => AndroidSosAlarm.handleMessage(message, background: false),
+    );
     final initialMessage = await _messaging.getInitialMessage();
     if (initialMessage != null) _handleOpenedMessage(initialMessage);
   }
@@ -98,14 +103,14 @@ final class PushNotificationService {
         .listen((profile) async {
           final role = profile.data()?['role'];
           if (role == 'child' || role == 'caregiver') {
-            await _activateForChild(user.uid);
+            await _activateForChild(user.uid, loopSos: role == 'child');
           } else {
             await _removePreviousToken(invalidateDeviceToken: true);
           }
         });
   }
 
-  Future<void> _activateForChild(String userId) async {
+  Future<void> _activateForChild(String userId, {required bool loopSos}) async {
     if (_registeredUserId == userId && _registeredToken != null) return;
 
     final settings = await _messaging.requestPermission(
@@ -127,28 +132,41 @@ final class PushNotificationService {
       vapidKey: kIsWeb ? _webVapidKey : null,
     );
     if (token == null || token.isEmpty) return;
-    await _saveToken(userId, token);
+    await _saveToken(userId, token, loopSos: loopSos);
+    if (_auth.currentUser?.uid != userId) return;
 
     await _tokenSubscription?.cancel();
-    _tokenSubscription = _messaging.onTokenRefresh.listen(
-      (newToken) => _saveToken(userId, newToken),
-    );
+    if (_auth.currentUser?.uid != userId) return;
+    _tokenSubscription = _messaging.onTokenRefresh.listen((newToken) async {
+      try {
+        await _saveToken(userId, newToken, loopSos: loopSos);
+      } on FirebaseException catch (error) {
+        debugPrint('FCM token refresh failed: ${error.code}');
+      }
+    });
   }
 
-  Future<void> _saveToken(String userId, String token) async {
-    if (_registeredUserId != null &&
-        (_registeredUserId != userId || _registeredToken != token)) {
-      await _removePreviousToken();
-    }
+  Future<void> _saveToken(
+    String userId,
+    String token, {
+    required bool loopSos,
+  }) async {
+    if (_auth.currentUser?.uid != userId) return;
+    final previousToken = _registeredToken;
     final tokenId = base64Url.encode(utf8.encode(token)).replaceAll('=', '');
     await _firestore.collection('fcm_tokens').doc(tokenId).set({
       'userId': userId,
       'token': token,
       'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+      'sosLoop': AndroidSosAlarm.supported && loopSos,
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    if (_auth.currentUser?.uid != userId) return;
     _registeredUserId = userId;
     _registeredToken = token;
+    if (previousToken != null && previousToken != token) {
+      await _deleteTokenRecord(previousToken);
+    }
   }
 
   Future<void> _removePreviousToken({
@@ -158,12 +176,7 @@ final class PushNotificationService {
     _tokenSubscription = null;
     final token = _registeredToken;
     if (token != null) {
-      final tokenId = base64Url.encode(utf8.encode(token)).replaceAll('=', '');
-      try {
-        await _firestore.collection('fcm_tokens').doc(tokenId).delete();
-      } on FirebaseException {
-        // A stale token is harmless and will also be removed by Cloud Functions.
-      }
+      await _deleteTokenRecord(token);
     }
     if (invalidateDeviceToken) {
       try {
@@ -174,5 +187,14 @@ final class PushNotificationService {
     }
     _registeredUserId = null;
     _registeredToken = null;
+  }
+
+  Future<void> _deleteTokenRecord(String token) async {
+    final tokenId = base64Url.encode(utf8.encode(token)).replaceAll('=', '');
+    try {
+      await _firestore.collection('fcm_tokens').doc(tokenId).delete();
+    } on FirebaseException catch (error) {
+      debugPrint('FCM token record removal failed: ${error.code}');
+    }
   }
 }

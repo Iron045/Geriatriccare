@@ -34,10 +34,9 @@ final currentProfileProvider = FutureProvider.family<AppUser?, String>(
   (ref, userId) => ref.watch(authRepositoryProvider).getProfile(userId),
 );
 
-Future<void> performSignOut(WidgetRef ref) async {
+Future<void> performSignOut(WidgetRef ref) {
   final repository = ref.read(authRepositoryProvider);
   final userId = repository.currentUserId;
   if (userId != null) ref.invalidate(currentProfileProvider(userId));
-  await repository.signOut();
-  ref.invalidate(authUserIdProvider);
+  return repository.signOut();
 }

@@ -1,0 +1,258 @@
+<mxfile host="app.diagrams.net" compressed="false">
+  <diagram id="geriatriccare-class-all" name="Biểu đồ lớp Geriatric Care">
+    <mxGraphModel dx="1746" dy="1001" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="4700" pageHeight="2895.5" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="AppUser" parent="1" style="rounded=0;html=1;strokeColor=#6c8ebf;fillColor=#dae8fc;" value="" vertex="1">
+          <mxGeometry height="290" width="197" x="1515" y="1287" as="geometry" />
+        </mxCell>
+        <mxCell id="AppUser_header" connectable="0" parent="AppUser" style="rounded=0;html=1;whiteSpace=wrap;fontSize=15;verticalAlign=middle;align=center;strokeColor=#6c8ebf;fillColor=#dae8fc;" value="&lt;b&gt;AppUser&lt;/b&gt;" vertex="1">
+          <mxGeometry height="36.25" width="197" as="geometry" />
+        </mxCell>
+        <mxCell id="AppUser_rows0" connectable="0" parent="AppUser" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Consolas;fontSize=12;spacingLeft=9;spacingTop=6;strokeColor=#000000;fillColor=#ffffff;" value="+ id: String&lt;br&gt;+ phoneNumber: String&lt;br&gt;+ fullName: String&lt;br&gt;+ role: UserRole&lt;br&gt;+ createdAt: DateTime&lt;br&gt;+ email: String&lt;br&gt;+ gender: UserGender?" vertex="1">
+          <mxGeometry height="136.6346153846154" width="197" y="36.25" as="geometry" />
+        </mxCell>
+        <mxCell id="AppUser_methods" connectable="0" parent="AppUser" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;spacingLeft=9;spacingTop=7;strokeColor=#000000;fillColor=#ffffff;" value="getProfile(userId)&lt;br&gt;saveProfile(user)&lt;br&gt;signInWithPhoneAndPassword(…)&lt;br&gt;signOut()" vertex="1">
+          <mxGeometry height="117.11538461538461" width="197" y="172.8846153846154" as="geometry" />
+        </mxCell>
+        <mxCell id="AccountLinkRequest" parent="1" style="rounded=0;html=1;strokeColor=#000000;fillColor=#ffffff;" value="" vertex="1">
+          <mxGeometry height="298" width="215" x="1240" y="939.17" as="geometry" />
+        </mxCell>
+        <mxCell id="AccountLinkRequest_header" connectable="0" parent="AccountLinkRequest" style="rounded=0;html=1;whiteSpace=wrap;fontSize=15;verticalAlign=middle;align=center;strokeColor=#000000;fillColor=#ffffff;" value="&lt;b&gt;AccountLinkRequest&lt;/b&gt;" vertex="1">
+          <mxGeometry height="27.281690140845072" width="215" as="geometry" />
+        </mxCell>
+        <mxCell id="AccountLinkRequest_rows0" connectable="0" parent="AccountLinkRequest" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Consolas;fontSize=12;spacingLeft=9;spacingTop=6;strokeColor=#000000;fillColor=#ffffff;" value="+ id: String&lt;br&gt;+ elderId: String&lt;br&gt;+ elderName: String&lt;br&gt;+ elderPhone: String&lt;br&gt;+ childPhone: String&lt;br&gt;+ relationship: String&lt;br&gt;+ status: LinkRequestStatus&lt;br&gt;+ createdAt: DateTime&lt;br&gt;+ elderGender: String?&lt;br&gt;+ childId: String?&lt;br&gt;+ childName: String?&lt;br&gt;+ invitedById: String?&lt;br&gt;+ updatedAt: DateTime?" vertex="1">
+          <mxGeometry height="213.12425770308124" width="215" y="27.279103641456583" as="geometry" />
+        </mxCell>
+        <mxCell id="AccountLinkRequest_methods" connectable="0" parent="AccountLinkRequest" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;spacingLeft=9;spacingTop=7;strokeColor=#000000;fillColor=#ffffff;" value="createRequest(request)&lt;br&gt;respondToRequest(…)&lt;br&gt;cancelRequest(requestId)&lt;div&gt;&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="57.596638655462186" width="215" y="240.4033613445378" as="geometry" />
+        </mxCell>
+        <mxCell id="SosAlert" parent="1" style="rounded=0;html=1;strokeColor=#000000;fillColor=#ffffff;" value="" vertex="1">
+          <mxGeometry height="357" width="240" x="960" y="930" as="geometry" />
+        </mxCell>
+        <mxCell id="SosAlert_header" connectable="0" parent="SosAlert" style="rounded=0;html=1;whiteSpace=wrap;fontSize=15;verticalAlign=middle;align=center;strokeColor=#000000;fillColor=#ffffff;" value="&lt;b&gt;SosAlert&lt;/b&gt;" vertex="1">
+          <mxGeometry height="34.98241206030151" width="240" as="geometry" />
+        </mxCell>
+        <mxCell id="SosAlert_rows0" connectable="0" parent="SosAlert" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Consolas;fontSize=12;spacingLeft=9;spacingTop=6;strokeColor=#000000;fillColor=#ffffff;" value="+ id: String&lt;br&gt;+ elderUserId: String&lt;br&gt;+ triggerMethod: SosTriggerMethod&lt;br&gt;+ latitude: double?&lt;br&gt;+ longitude: double?&lt;br&gt;+ locationAccuracy: double?&lt;br&gt;+ locationCapturedAt: DateTime?&lt;br&gt;+ status: SosStatus&lt;br&gt;+ triggeredAt: DateTime&lt;br&gt;+ acknowledgedAt: DateTime?&lt;br&gt;+ acknowledgedById: String?&lt;br&gt;+ cancelledById: String?&lt;br&gt;+ cancellationReason: String?&lt;br&gt;+ notificationStatus: String?" vertex="1">
+          <mxGeometry height="242.18592964824123" width="240" y="34.98241206030151" as="geometry" />
+        </mxCell>
+        <mxCell id="SosAlert_methods" connectable="0" parent="SosAlert" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;spacingLeft=9;spacingTop=7;strokeColor=#000000;fillColor=#ffffff;" value="sendAlert(alert)&lt;br&gt;acknowledgeAlert(…)&lt;br&gt;cancelAlert(…)" vertex="1">
+          <mxGeometry height="79.83165829145729" width="240" y="277.16834170854275" as="geometry" />
+        </mxCell>
+        <mxCell id="HealthRecord" parent="1" style="rounded=0;html=1;strokeColor=#000000;fillColor=#ffffff;" value="" vertex="1">
+          <mxGeometry height="260" width="215" x="1060" y="1390" as="geometry" />
+        </mxCell>
+        <mxCell id="HealthRecord_header" connectable="0" parent="HealthRecord" style="rounded=0;html=1;whiteSpace=wrap;fontSize=15;verticalAlign=middle;align=center;strokeColor=#000000;fillColor=#ffffff;" value="&lt;b&gt;HealthRecord&lt;/b&gt;" vertex="1">
+          <mxGeometry height="30.820668693009118" width="215" as="geometry" />
+        </mxCell>
+        <mxCell id="HealthRecord_rows0" connectable="0" parent="HealthRecord" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Consolas;fontSize=12;spacingLeft=9;spacingTop=6;strokeColor=#000000;fillColor=#ffffff;" value="+ id: String&lt;br&gt;+ elderUserId: String&lt;br&gt;+ systolic: int&lt;br&gt;+ diastolic: int&lt;br&gt;+ recordedAt: DateTime&lt;br&gt;+ contactedAt: DateTime?&lt;br&gt;+ contactedById: String?" vertex="1">
+          <mxGeometry height="124.65" width="215" y="30.83" as="geometry" />
+        </mxCell>
+        <mxCell id="HealthRecord_methods" connectable="0" parent="HealthRecord" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;spacingLeft=9;spacingTop=7;strokeColor=#000000;fillColor=#ffffff;" value="&amp;nbsp;hasBeenContacted: bool {get}&lt;br&gt;&amp;nbsp;status: BloodPressureStatus {get}&lt;br&gt;&amp;nbsp;isAbnormal: bool {get}&lt;br&gt;&amp;nbsp;saveRecord(record)&lt;br&gt;&amp;nbsp;markAsContacted(…)" vertex="1">
+          <mxGeometry height="104.52000000000001" width="215" y="155.48000000000002" as="geometry" />
+        </mxCell>
+        <mxCell id="BloodPressureStatus" parent="1" style="rounded=0;html=1;strokeColor=#000000;fillColor=#ffffff;" value="" vertex="1">
+          <mxGeometry height="201.45" width="230" x="1052.5" y="1671.81" as="geometry" />
+        </mxCell>
+        <mxCell id="BloodPressureStatus_header" connectable="0" parent="BloodPressureStatus" style="rounded=0;html=1;whiteSpace=wrap;fontSize=15;verticalAlign=middle;align=center;strokeColor=#000000;fillColor=#ffffff;" value="&lt;b&gt;BloodPressureStatus&lt;/b&gt;" vertex="1">
+          <mxGeometry height="36.205299539170504" width="230" as="geometry" />
+        </mxCell>
+        <mxCell id="BloodPressureStatus_rows0" connectable="0" parent="BloodPressureStatus" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Consolas;fontSize=12;spacingLeft=9;spacingTop=6;strokeColor=#000000;fillColor=#ffffff;" value="+ code: BloodPressureStatusCode&lt;br&gt;+ title: String&lt;br&gt;+ message: String&lt;br&gt;+ ctaLabel: String&lt;br&gt;+ level: int" vertex="1">
+          <mxGeometry height="101.18917050691243" width="230" y="36.205299539170504" as="geometry" />
+        </mxCell>
+        <mxCell id="BloodPressureStatus_methods" connectable="0" parent="BloodPressureStatus" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;spacingLeft=9;spacingTop=7;strokeColor=#000000;fillColor=#ffffff;" value="needsAttention: bool {get}&lt;br&gt;isUrgent: bool {get}" vertex="1">
+          <mxGeometry height="64.05552995391704" width="230" y="137.39447004608294" as="geometry" />
+        </mxCell>
+        <mxCell id="ElderLocation" parent="1" style="rounded=0;html=1;strokeColor=#000000;fillColor=#ffffff;" value="" vertex="1">
+          <mxGeometry height="185" width="175" x="1300" y="1459.88" as="geometry" />
+        </mxCell>
+        <mxCell id="ElderLocation_header" connectable="0" parent="ElderLocation" style="rounded=0;html=1;whiteSpace=wrap;fontSize=15;verticalAlign=middle;align=center;strokeColor=#000000;fillColor=#ffffff;" value="&lt;b&gt;ElderLocation&lt;/b&gt;" vertex="1">
+          <mxGeometry height="30.57203389830509" width="175" as="geometry" />
+        </mxCell>
+        <mxCell id="ElderLocation_rows0" connectable="0" parent="ElderLocation" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Consolas;fontSize=12;spacingLeft=9;spacingTop=6;strokeColor=#000000;fillColor=#ffffff;" value="+ elderId: String&lt;br&gt;+ latitude: double&lt;br&gt;+ longitude: double&lt;br&gt;+ accuracyMeters: double&lt;br&gt;+ updatedAt: DateTime" vertex="1">
+          <mxGeometry height="118.3686440677966" width="175" y="30.57203389830509" as="geometry" />
+        </mxCell>
+        <mxCell id="ElderLocation_methods" connectable="0" parent="ElderLocation" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;spacingLeft=9;spacingTop=7;strokeColor=#000000;fillColor=#ffffff;" value="&lt;font&gt;watchLocation(elderId)&lt;br&gt;saveLocation(location)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="65.19310002482005" width="175" y="119.38446264581783" as="geometry" />
+        </mxCell>
+        <mxCell id="PillSchedule" parent="1" style="rounded=0;html=1;strokeColor=#000000;fillColor=#ffffff;" value="" vertex="1">
+          <mxGeometry height="260" width="202" x="1660" y="1602.26" as="geometry" />
+        </mxCell>
+        <mxCell id="PillSchedule_header" connectable="0" parent="PillSchedule" style="rounded=0;html=1;whiteSpace=wrap;fontSize=15;verticalAlign=middle;align=center;strokeColor=#000000;fillColor=#ffffff;" value="&lt;b&gt;PillSchedule&lt;/b&gt;" vertex="1">
+          <mxGeometry height="30.634441087613293" width="202" as="geometry" />
+        </mxCell>
+        <mxCell id="PillSchedule_rows0" connectable="0" parent="PillSchedule" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Consolas;fontSize=12;spacingLeft=9;spacingTop=6;strokeColor=#000000;fillColor=#ffffff;" value="+ id: String&lt;br&gt;+ elderUserId: String&lt;br&gt;+ medicationName: String&lt;br&gt;+ dosage: String&lt;br&gt;+ instruction: String&lt;br&gt;+ timesInMinutes: List&amp;lt;int&amp;gt;&lt;br&gt;+ startDate: DateTime&lt;br&gt;+ endDate: DateTime?&lt;br&gt;+ isActive: bool" vertex="1">
+          <mxGeometry height="161.40939597315435" width="202" y="30.632885906040265" as="geometry" />
+        </mxCell>
+        <mxCell id="PillSchedule_methods" connectable="0" parent="PillSchedule" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;spacingLeft=9;spacingTop=7;strokeColor=#000000;fillColor=#ffffff;" value="createSchedule(schedule)&lt;br&gt;updateSchedule(schedule)&lt;br&gt;stopSchedule(…)" vertex="1">
+          <mxGeometry height="69.65033557046979" width="202" y="190.34966442953018" as="geometry" />
+        </mxCell>
+        <mxCell id="ScheduledMedicationDose" parent="1" style="rounded=0;html=1;strokeColor=#000000;fillColor=#ffffff;" value="" vertex="1">
+          <mxGeometry height="136.63" width="260" x="2010" y="1655.98" as="geometry" />
+        </mxCell>
+        <mxCell id="ScheduledMedicationDose_header" connectable="0" parent="ScheduledMedicationDose" style="rounded=0;html=1;whiteSpace=wrap;fontSize=15;verticalAlign=middle;align=center;strokeColor=#000000;fillColor=#ffffff;" value="&lt;b&gt;ScheduledMedicationDose&lt;/b&gt;" vertex="1">
+          <mxGeometry height="30.104915254237287" width="260" as="geometry" />
+        </mxCell>
+        <mxCell id="ScheduledMedicationDose_rows0" connectable="0" parent="ScheduledMedicationDose" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Consolas;fontSize=12;spacingLeft=9;spacingTop=6;strokeColor=#000000;fillColor=#ffffff;" value="+ schedule: PillSchedule&lt;br&gt;+ scheduledAt: DateTime" vertex="1">
+          <mxGeometry height="69.69439552715654" width="260" y="30.102251757188494" as="geometry" />
+        </mxCell>
+        <mxCell id="ScheduledMedicationDose_methods" connectable="0" parent="ScheduledMedicationDose" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;spacingLeft=9;spacingTop=7;strokeColor=#000000;fillColor=#ffffff;" value="buildMedicationDosesForDay(schedules, day)" vertex="1">
+          <mxGeometry height="40.14215591054313" width="260" y="96.48784408945687" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicationHistoryEntry" parent="1" style="rounded=0;html=1;strokeColor=#000000;fillColor=#ffffff;" value="" vertex="1">
+          <mxGeometry height="230" width="240" x="2020" y="1270" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicationHistoryEntry_header" connectable="0" parent="MedicationHistoryEntry" style="rounded=0;html=1;whiteSpace=wrap;fontSize=15;verticalAlign=middle;align=center;strokeColor=#000000;fillColor=#ffffff;" value="&lt;b&gt;MedicationHistoryEntry&lt;/b&gt;" vertex="1">
+          <mxGeometry height="28.75" width="240.00000000000003" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicationHistoryEntry_rows0" connectable="0" parent="MedicationHistoryEntry" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Consolas;fontSize=12;spacingLeft=9;spacingTop=6;strokeColor=#000000;fillColor=#ffffff;" value="+ id: String&lt;br&gt;+ elderUserId: String&lt;br&gt;+ scheduleId: String&lt;br&gt;+ medicationName: String&lt;br&gt;+ dosage: String&lt;br&gt;+ scheduledAt: DateTime&lt;br&gt;+ takenAt: DateTime?&lt;br&gt;+ status: MedicationHistoryStatus" vertex="1">
+          <mxGeometry height="142.39358974358976" width="240" y="28.75" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicationHistoryEntry_methods" connectable="0" parent="MedicationHistoryEntry" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;spacingLeft=9;spacingTop=7;strokeColor=#000000;fillColor=#ffffff;" value="confirmTaken(…)&lt;br&gt;syncMissedDoses(…)&lt;br&gt;watchHistory(elderId)" vertex="1">
+          <mxGeometry height="58.856410256410264" width="240" y="171.14358974358976" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicalAppointment" parent="1" style="rounded=0;html=1;strokeColor=#000000;fillColor=#ffffff;" value="" vertex="1">
+          <mxGeometry height="312" width="202" x="1515" y="910" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicalAppointment_header" connectable="0" parent="MedicalAppointment" style="rounded=0;html=1;whiteSpace=wrap;fontSize=15;verticalAlign=middle;align=center;strokeColor=#000000;fillColor=#ffffff;" value="&lt;b&gt;MedicalAppointment&lt;/b&gt;" vertex="1">
+          <mxGeometry height="29.896805896805898" width="202" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicalAppointment_rows0" connectable="0" parent="MedicalAppointment" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Consolas;fontSize=12;spacingLeft=9;spacingTop=6;strokeColor=#000000;fillColor=#ffffff;" value="+ id: String&lt;br&gt;+ elderUserId: String&lt;br&gt;+ title: String&lt;br&gt;+ hospitalName: String&lt;br&gt;+ department: String&lt;br&gt;+ scheduledAt: DateTime&lt;br&gt;+ status: AppointmentStatus&lt;br&gt;+ createdById: String&lt;br&gt;+ note: String&lt;br&gt;+ assigneeId: String?&lt;br&gt;+ assigneeName: String?&lt;br&gt;+ createdAt: DateTime?" vertex="1">
+          <mxGeometry height="201.4520352297072" width="202" y="29.892882646988813" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicalAppointment_methods" connectable="0" parent="MedicalAppointment" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;spacingLeft=9;spacingTop=7;strokeColor=#000000;fillColor=#ffffff;" value="createAppointment(appointment)&lt;br&gt;acceptAppointment(…)&lt;br&gt;releaseAppointment(…)&lt;br&gt;completeAppointment(…)" vertex="1">
+          <mxGeometry height="79.83813377767197" width="202" y="232.161866222328" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicalVisit" parent="1" style="rounded=0;html=1;strokeColor=#000000;fillColor=#ffffff;" value="" vertex="1">
+          <mxGeometry height="290" width="240" x="1740" y="943.17" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicalVisit_header" connectable="0" parent="MedicalVisit" style="rounded=0;html=1;whiteSpace=wrap;fontSize=15;verticalAlign=middle;align=center;strokeColor=#000000;fillColor=#ffffff;" value="&lt;b&gt;MedicalVisit&lt;/b&gt;" vertex="1">
+          <mxGeometry height="30.650406504065042" width="240" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicalVisit_rows0" connectable="0" parent="MedicalVisit" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Consolas;fontSize=12;spacingLeft=9;spacingTop=6;strokeColor=#000000;fillColor=#ffffff;" value="+ id: String&lt;br&gt;+ elderUserId: String&lt;br&gt;+ visitDate: DateTime&lt;br&gt;+ hospitalName: String&lt;br&gt;+ department: String&lt;br&gt;+ doctorName: String&lt;br&gt;+ diagnosis: String&lt;br&gt;+ conclusion: String&lt;br&gt;+ notes: String&lt;br&gt;+ followUpDate: DateTime?&lt;br&gt;+ createdById: String&lt;br&gt;+ documents: List&amp;lt;MedicalDocument&amp;gt;" vertex="1">
+          <mxGeometry height="201.34699999999998" width="240" y="30.653000000000002" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicalVisit_methods" connectable="0" parent="MedicalVisit" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;spacingLeft=9;spacingTop=7;strokeColor=#000000;fillColor=#ffffff;" value="watchVisits(elderId)&lt;br&gt;createVisit(visit)" vertex="1">
+          <mxGeometry height="58" width="240" y="232" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicalDocument" parent="1" style="rounded=0;html=1;strokeColor=#000000;fillColor=#ffffff;" value="" vertex="1">
+          <mxGeometry height="213.12" width="175" x="1770" y="1325.44" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicalDocument_header" connectable="0" parent="MedicalDocument" style="rounded=0;html=1;whiteSpace=wrap;fontSize=15;verticalAlign=middle;align=center;strokeColor=#000000;fillColor=#ffffff;" value="&lt;b&gt;MedicalDocument&lt;/b&gt;" vertex="1">
+          <mxGeometry height="30.334598540145986" width="175" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicalDocument_rows0" connectable="0" parent="MedicalDocument" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Consolas;fontSize=12;spacingLeft=9;spacingTop=6;strokeColor=#000000;fillColor=#ffffff;" value="+ id: String&lt;br&gt;+ fileName: String&lt;br&gt;+ storagePath: String&lt;br&gt;+ contentType: String&lt;br&gt;+ uploadedById: String&lt;br&gt;+ createdAt: DateTime" vertex="1">
+          <mxGeometry height="116.76689655172414" width="175" y="30.33489655172414" as="geometry" />
+        </mxCell>
+        <mxCell id="MedicalDocument_methods" connectable="0" parent="MedicalDocument" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;spacingLeft=9;spacingTop=7;strokeColor=#000000;fillColor=#ffffff;" value="attachDocument(…)&lt;br&gt;readDocument(…)&lt;br&gt;createDocumentOpenUrl(…)" vertex="1">
+          <mxGeometry height="65.19348965517243" width="175" y="147.9265103448276" as="geometry" />
+        </mxCell>
+        <mxCell id="relation2" edge="1" parent="1" source="AccountLinkRequest" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.25;strokeColor=#000000;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.25;entryY=0;entryDx=0;entryDy=0;exitDx=0;exitDy=0;startArrow=none;endArrow=none;dashed=0;" target="AppUser" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation2_sourceCount" connectable="0" parent="relation2" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="-0.81" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation2_targetCount" connectable="0" parent="relation2" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="0.8299" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation4" edge="1" parent="1" source="SosAlert" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.25;strokeColor=#000000;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=-0.005;entryY=0.136;entryDx=0;entryDy=0;exitDx=0;exitDy=0;startArrow=none;endArrow=none;dashed=0;entryPerimeter=0;" target="AppUser" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation4_sourceCount" connectable="0" parent="relation4" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="-0.7986" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation4_targetCount" connectable="0" parent="relation4" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="0.7885" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation7" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.25;strokeColor=#000000;fontSize=11;labelBackgroundColor=#ffffff;entryX=0.5;entryY=0;startArrow=none;endArrow=none;dashed=0;" target="HealthRecord" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1514.02" y="1380" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="relation7_sourceCount" connectable="0" parent="relation7" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.81" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation7_targetCount" connectable="0" parent="relation7" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.81" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation8" edge="1" parent="1" source="HealthRecord" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.25;strokeColor=#000000;fontSize=11;labelBackgroundColor=#ffffff;startArrow=none;endArrow=open;endFill=0;endSize=10;dashed=1;dashPattern=6 4;" target="BloodPressureStatus" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation12" edge="1" parent="1" source="AppUser" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.25;strokeColor=#000000;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;startArrow=none;endArrow=none;dashed=0;" target="ElderLocation" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation12_sourceCount" connectable="0" parent="relation12" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.81" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation12_targetCount" connectable="0" parent="relation12" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="0.81" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation13" edge="1" parent="1" source="AppUser" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.25;strokeColor=#000000;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0;entryY=0.25;entryDx=0;entryDy=0;startArrow=none;endArrow=none;dashed=0;" target="PillSchedule" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation13_sourceCount" connectable="0" parent="relation13" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.81" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation13_targetCount" connectable="0" parent="relation13" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.81" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation14" edge="1" parent="1" source="ScheduledMedicationDose" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.25;strokeColor=#000000;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=none;dashed=0;" target="PillSchedule" value="">
+          <mxGeometry relative="1" x="0.0093" as="geometry" />
+        </mxCell>
+        <mxCell id="relation14_sourceCount" connectable="0" parent="relation14" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="-0.6932" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation14_targetCount" connectable="0" parent="relation14" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="0.8142" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation16" edge="1" parent="1" source="PillSchedule" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.25;strokeColor=#000000;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.995;exitY=0.094;entryX=0.5;entryY=1;entryDx=0;entryDy=0;startArrow=none;endArrow=none;dashed=0;exitDx=0;exitDy=0;exitPerimeter=0;" target="MedicationHistoryEntry" value="">
+          <mxGeometry relative="1" x="-0.3112" as="geometry" />
+        </mxCell>
+        <mxCell id="relation16_sourceCount" connectable="0" parent="relation16" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.8698" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation16_targetCount" connectable="0" parent="relation16" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.1607" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation18" edge="1" parent="1" source="MedicalAppointment" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.25;strokeColor=#000000;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitDx=0;exitDy=0;startArrow=none;endArrow=none;dashed=0;" target="AppUser" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation18_sourceCount" connectable="0" parent="relation18" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="-0.81" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation18_targetCount" connectable="0" parent="relation18" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="0.7073" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation20" edge="1" parent="1" source="MedicalVisit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.25;strokeColor=#000000;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.25;exitY=1;entryX=0.75;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;startArrow=none;endArrow=none;dashed=0;" target="AppUser" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation20_sourceCount" connectable="0" parent="relation20" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="-0.81" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation20_targetCount" connectable="0" parent="relation20" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="0.8049" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation21" edge="1" parent="1" source="MedicalVisit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.25;strokeColor=#000000;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;startArrow=diamond;endArrow=none;dashed=0;startFill=1;startSize=13;" target="MedicalDocument" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation21_sourceCount" connectable="0" parent="relation21" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.7472" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation21_targetCount" connectable="0" parent="relation21" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.7162" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation22" edge="1" parent="1" source="MedicalDocument" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeWidth=1.25;strokeColor=#000000;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;startArrow=none;endArrow=none;dashed=0;" target="AppUser" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation22_sourceCount" connectable="0" parent="relation22" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="-0.81" y="12" as="geometry" />
+        </mxCell>
+        <mxCell id="relation22_targetCount" connectable="0" parent="relation22" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=12;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="0.81" y="12" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

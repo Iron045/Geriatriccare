@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../authentication/presentation/providers/auth_providers.dart';
@@ -18,15 +19,19 @@ final elderLocationProvider = StreamProvider.family<ElderLocation?, String>(
 Future<bool> publishCurrentElderLocation(WidgetRef ref, String elderId) async {
   final result = await SosLocationService.captureCurrentPosition();
   final position = result.position;
-  if (position == null) return false;
-  await ref.read(elderLocationRepositoryProvider).saveLocation(
-    ElderLocation(
-      elderId: elderId,
-      latitude: position.latitude,
-      longitude: position.longitude,
-      accuracyMeters: position.accuracy,
-      updatedAt: DateTime.now(),
-    ),
-  );
+  if (position == null || !ref.context.mounted) return false;
+  final lifecycle = WidgetsBinding.instance.lifecycleState;
+  if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return false;
+  await ref
+      .read(elderLocationRepositoryProvider)
+      .saveLocation(
+        ElderLocation(
+          elderId: elderId,
+          latitude: position.latitude,
+          longitude: position.longitude,
+          accuracyMeters: position.accuracy,
+          updatedAt: DateTime.now(),
+        ),
+      );
   return true;
 }

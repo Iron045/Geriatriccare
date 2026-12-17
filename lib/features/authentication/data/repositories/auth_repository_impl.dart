@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
+import '../../../../core/config/server_endpoint.dart';
 import '../../../../core/error/app_exception.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -15,11 +17,6 @@ final class AuthRepositoryImpl implements AuthRepository {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   final http.Client _httpClient;
-
-  static const _otpServerUrl = String.fromEnvironment(
-    'OTP_SERVER_URL',
-    defaultValue: 'http://192.168.1.12:3000',
-  );
 
   @override
   String? get currentUserId => _auth.currentUser?.uid;
@@ -36,20 +33,11 @@ final class AuthRepositoryImpl implements AuthRepository {
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
     final normalizedPhone = _normalizePhone(phoneNumber);
-    try {
-      final phoneDirectory = await _firestore
-          .collection('login_directory')
-          .doc(normalizedPhone)
-          .get();
-      if (phoneDirectory.exists) {
-        throw const ValidationException('Số điện thoại đã được sử dụng.');
-      }
-      await _postOtp('/otp/send', {'email': normalizedEmail});
-    } on AppException {
-      rethrow;
-    } catch (error) {
-      throw NetworkException('Không thể kết nối máy chủ gửi OTP.', error);
+    final phoneDirectory = await _readLoginDirectory(normalizedPhone);
+    if (phoneDirectory.exists) {
+      throw const ValidationException('Số điện thoại đã được sử dụng.');
     }
+    await _postOtp('/otp/send', {'email': normalizedEmail});
   }
 
   @override
@@ -63,6 +51,10 @@ final class AuthRepositoryImpl implements AuthRepository {
     required String code,
   }) async {
     _validatePassword(password);
+    final name = fullName.trim();
+    if (name.length < 2) {
+      throw const ValidationException('Vui lòng nhập họ tên từ 2 ký tự.');
+    }
     final normalizedEmail = email.trim().toLowerCase();
     final normalizedPhone = _normalizePhone(phoneNumber);
     UserCredential? credential;
@@ -77,7 +69,7 @@ final class AuthRepositoryImpl implements AuthRepository {
           id: credential.user!.uid,
           email: normalizedEmail,
           phoneNumber: normalizedPhone,
-          fullName: fullName.trim(),
+          fullName: name,
           role: role,
           gender: gender,
           createdAt: DateTime.now(),
@@ -113,23 +105,59 @@ final class AuthRepositoryImpl implements AuthRepository {
     String path,
     Map<String, String> body,
   ) async {
-    final response = await _httpClient
-        .post(
-          Uri.parse('$_otpServerUrl$path'),
-          headers: const {'Content-Type': 'application/json'},
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 20));
-    final decoded = jsonDecode(response.body);
-    final data = decoded is Map<String, dynamic>
-        ? decoded
-        : <String, dynamic>{};
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ValidationException(
-        data['message'] as String? ?? 'Máy chủ OTP trả về lỗi.',
+    final http.Response response;
+    try {
+      response = await _httpClient
+          .post(
+            serverEndpoint(path),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 20));
+    } on TimeoutException catch (error) {
+      throw NetworkException(
+        'Máy chủ gửi mã phản hồi quá chậm. Vui lòng thử lại.',
+        error,
+      );
+    } on http.ClientException catch (error) {
+      throw NetworkException(
+        'Không thể kết nối máy chủ gửi mã. Kiểm tra kết nối mạng và địa chỉ máy chủ.',
+        error,
       );
     }
-    return data;
+
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException catch (error) {
+      throw NetworkException('Phản hồi từ máy chủ gửi mã không hợp lệ.', error);
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw const NetworkException('Phản hồi từ máy chủ gửi mã không hợp lệ.');
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ValidationException(
+        decoded['message'] as String? ??
+            'Máy chủ không thể xử lý yêu cầu gửi mã.',
+      );
+    }
+    return decoded;
+  }
+
+  Future<DocumentSnapshot<Map<String, dynamic>>> _readLoginDirectory(
+    String phoneNumber,
+  ) async {
+    try {
+      return await _firestore
+          .collection('login_directory')
+          .doc(phoneNumber)
+          .get(const GetOptions(source: Source.server));
+    } on FirebaseException catch (error) {
+      final message = error.code == 'permission-denied'
+          ? 'Không có quyền kiểm tra số điện thoại. Vui lòng liên hệ người quản trị.'
+          : 'Không thể kiểm tra số điện thoại. Hãy kiểm tra kết nối rồi thử lại.';
+      throw DatabaseException(message, error);
+    }
   }
 
   @override
@@ -139,14 +167,11 @@ final class AuthRepositoryImpl implements AuthRepository {
   }) async {
     _validatePassword(password);
     final phone = _normalizePhone(phoneNumber);
-    final directory = await _firestore
-        .collection('login_directory')
-        .doc(phone)
-        .get();
+    final directory = await _readLoginDirectory(phone);
     final email = directory.data()?['email'] as String?;
     if (email == null || email.isEmpty) {
       throw const ValidationException(
-        'Số điện thoại hoặc mật khẩu không chính xác.',
+        'Chưa tìm thấy tài khoản với số điện thoại này.',
       );
     }
     try {
@@ -187,6 +212,11 @@ final class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> saveProfile(AppUser user) async {
+    if (user.fullName.trim().length < 2 || user.gender == null) {
+      throw const ValidationException(
+        'Vui lòng nhập họ tên từ 2 ký tự và chọn giới tính.',
+      );
+    }
     final data = AppUserModel.fromEntity(user).toFirestore();
     data['dateOfBirth'] = FieldValue.delete();
     QuerySnapshot<Map<String, dynamic>>? relatedLinks;
@@ -195,8 +225,7 @@ final class AuthRepositoryImpl implements AuthRepository {
           .collection('account_links')
           .where('elderId', isEqualTo: user.id)
           .get();
-    } else if (
-        user.role == UserRole.child || user.role == UserRole.caregiver) {
+    } else if (user.role == UserRole.child || user.role == UserRole.caregiver) {
       relatedLinks = await _firestore
           .collection('account_links')
           .where('childId', isEqualTo: user.id)

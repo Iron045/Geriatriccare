@@ -3,6 +3,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../domain/entities/sos_alert.dart';
 
 abstract final class SosAlertModel {
+  static SosStatus statusFromFirestore(Object? value) => switch (value) {
+    'active' => SosStatus.active,
+    'cancelled' => SosStatus.cancelled,
+    // Former progress statuses already passed acknowledgment.
+    _ => SosStatus.acknowledged,
+  };
+
   static SosAlert fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> document,
   ) {
@@ -14,10 +21,7 @@ abstract final class SosAlertModel {
         (value) => value.name == data['triggerMethod'],
         orElse: () => SosTriggerMethod.button,
       ),
-      status: SosStatus.values.firstWhere(
-        (value) => value.name == data['status'],
-        orElse: () => SosStatus.active,
-      ),
+      status: statusFromFirestore(data['status']),
       triggeredAt:
           (data['triggeredAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       latitude: (data['latitude'] as num?)?.toDouble(),
@@ -26,14 +30,9 @@ abstract final class SosAlertModel {
       locationCapturedAt: (data['locationCapturedAt'] as Timestamp?)?.toDate(),
       acknowledgedAt: (data['acknowledgedAt'] as Timestamp?)?.toDate(),
       acknowledgedById: data['acknowledgedById'] as String?,
-      enRouteAt: (data['enRouteAt'] as Timestamp?)?.toDate(),
-      arrivedAt: (data['arrivedAt'] as Timestamp?)?.toDate(),
-      resolvedAt: (data['resolvedAt'] as Timestamp?)?.toDate(),
-      resolvedById: data['resolvedById'] as String?,
-      resolutionType: data['resolutionType'] as String?,
-      resolutionNote: data['resolutionNote'] as String?,
       cancelledById: data['cancelledById'] as String?,
       cancellationReason: data['cancellationReason'] as String?,
+      notificationStatus: data['notificationStatus'] as String?,
     );
   }
 
@@ -52,18 +51,8 @@ abstract final class SosAlertModel {
         ? null
         : Timestamp.fromDate(alert.acknowledgedAt!),
     'acknowledgedById': alert.acknowledgedById,
-    'enRouteAt': alert.enRouteAt == null
-        ? null
-        : Timestamp.fromDate(alert.enRouteAt!),
-    'arrivedAt': alert.arrivedAt == null
-        ? null
-        : Timestamp.fromDate(alert.arrivedAt!),
-    'resolvedAt': alert.resolvedAt == null
-        ? null
-        : Timestamp.fromDate(alert.resolvedAt!),
-    'resolvedById': alert.resolvedById,
-    'resolutionType': alert.resolutionType,
-    'resolutionNote': alert.resolutionNote,
+    // Existing Firestore documents and rules use this as the cancellation time.
+    'resolvedAt': null,
     'cancelledById': alert.cancelledById,
     'cancellationReason': alert.cancellationReason,
   };

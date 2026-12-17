@@ -9,13 +9,57 @@ import '../../domain/entities/pill_schedule.dart';
 import '../../domain/entities/scheduled_medication_dose.dart';
 import '../providers/medication_providers.dart';
 
-class ElderMedicationReminderPage extends ConsumerWidget {
+class ElderMedicationReminderPage extends ConsumerStatefulWidget {
   const ElderMedicationReminderPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ElderMedicationReminderPage> createState() =>
+      _ElderMedicationReminderPageState();
+}
+
+class _ElderMedicationReminderPageState
+    extends ConsumerState<ElderMedicationReminderPage> {
+  ScheduledMedicationDose? _confirmingDose;
+
+  Future<void> _confirm(ScheduledMedicationDose dose) async {
+    if (_confirmingDose != null) return;
+    setState(() => _confirmingDose = dose);
+    try {
+      await ref
+          .read(medicationRepositoryProvider)
+          .confirmTaken(
+            elderId: dose.schedule.elderUserId,
+            scheduleId: dose.schedule.id,
+            medicationName: dose.schedule.medicationName,
+            dosage: dose.schedule.dosage,
+            scheduledAt: dose.scheduledAt,
+            takenAt: DateTime.now(),
+          );
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        final messenger = ScaffoldMessenger.of(context);
+        Navigator.of(context).pop();
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Đã ghi nhận uống thuốc.')),
+        );
+      }
+    } catch (error) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        await showAppErrorDialog(
+          context,
+          title: 'Không thể xác nhận',
+          message: error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _confirmingDose = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final schedules = ref.watch(medicationSchedulesProvider);
     final intakes = ref.watch(todayMedicationIntakesProvider);
+    final confirmingDose = _confirmingDose;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 82,
@@ -25,19 +69,24 @@ class ElderMedicationReminderPage extends ConsumerWidget {
         titleSpacing: 0,
         title: const AppBrand(compact: true),
       ),
-      body: schedules.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _ErrorBody(error: error),
-        data: (items) => intakes.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => _ErrorBody(error: error),
-          data: (logs) {
-            final dose = _nextPendingDose(items, logs);
-            if (dose == null) return const _NoDoseBody();
-            return _ReminderBody(dose: dose);
-          },
-        ),
-      ),
+      body: confirmingDose != null
+          ? _ReminderBody(dose: confirmingDose)
+          : schedules.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => _ErrorBody(error: error),
+              data: (items) => intakes.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => _ErrorBody(error: error),
+                data: (logs) {
+                  final dose = _nextPendingDose(items, logs);
+                  if (dose == null) return const _NoDoseBody();
+                  return _ReminderBody(
+                    dose: dose,
+                    onConfirm: () => _confirm(dose),
+                  );
+                },
+              ),
+            ),
     );
   }
 
@@ -46,14 +95,16 @@ class ElderMedicationReminderPage extends ConsumerWidget {
     List<MedicationIntake> intakes,
   ) {
     final doses = buildMedicationDosesForDay(schedules, DateTime.now());
-    final pending = doses.where(
-      (dose) => !intakes.any(
-        (intake) =>
-            intake.scheduleId == dose.schedule.id &&
-            intake.scheduledAt.hour == dose.scheduledAt.hour &&
-            intake.scheduledAt.minute == dose.scheduledAt.minute,
-      ),
-    ).toList();
+    final pending = doses
+        .where(
+          (dose) => !intakes.any(
+            (intake) =>
+                intake.scheduleId == dose.schedule.id &&
+                intake.scheduledAt.hour == dose.scheduledAt.hour &&
+                intake.scheduledAt.minute == dose.scheduledAt.minute,
+          ),
+        )
+        .toList();
     if (pending.isEmpty) return null;
     final now = DateTime.now();
     final overdue = pending
@@ -68,48 +119,14 @@ class ElderMedicationReminderPage extends ConsumerWidget {
   }
 }
 
-class _ReminderBody extends ConsumerStatefulWidget {
-  const _ReminderBody({required this.dose});
+class _ReminderBody extends StatelessWidget {
+  const _ReminderBody({required this.dose, this.onConfirm});
   final ScheduledMedicationDose dose;
-
-  @override
-  ConsumerState<_ReminderBody> createState() => _ReminderBodyState();
-}
-
-class _ReminderBodyState extends ConsumerState<_ReminderBody> {
-  bool loading = false;
-
-  Future<void> confirm() async {
-    setState(() => loading = true);
-    try {
-      final dose = widget.dose;
-      await ref
-          .read(medicationRepositoryProvider)
-          .confirmTaken(
-            elderId: dose.schedule.elderUserId,
-            scheduleId: dose.schedule.id,
-            medicationName: dose.schedule.medicationName,
-            dosage: dose.schedule.dosage,
-            scheduledAt: dose.scheduledAt,
-            takenAt: DateTime.now(),
-          );
-      if (mounted) Navigator.pop(context);
-    } catch (error) {
-      if (mounted) {
-        await showAppErrorDialog(
-          context,
-          title: 'Không thể xác nhận',
-          message: error,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
-  }
+  final VoidCallback? onConfirm;
 
   @override
   Widget build(BuildContext context) {
-    final schedule = widget.dose.schedule;
+    final schedule = dose.schedule;
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(24, 26, 24, 32),
@@ -203,12 +220,12 @@ class _ReminderBodyState extends ConsumerState<_ReminderBody> {
           ),
           const SizedBox(height: 36),
           FilledButton.icon(
-            onPressed: loading ? null : confirm,
+            onPressed: onConfirm,
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(78),
               backgroundColor: const Color(0xFF17A94E),
             ),
-            icon: loading
+            icon: onConfirm == null
                 ? const SizedBox.square(
                     dimension: 26,
                     child: CircularProgressIndicator(

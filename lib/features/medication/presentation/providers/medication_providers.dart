@@ -12,7 +12,7 @@ final medicationRepositoryProvider = Provider<MedicationRepository>(
 );
 
 final medicationSchedulesProvider = StreamProvider<List<PillSchedule>>((ref) {
-  final userId = ref.watch(authRepositoryProvider).currentUserId;
+  final userId = ref.watch(authUserIdProvider).asData?.value;
   if (userId == null) return const Stream.empty();
   return ref.watch(medicationRepositoryProvider).watchSchedules(userId);
 });
@@ -22,22 +22,47 @@ final medicationSchedulesForElderProvider =
       return ref.watch(medicationRepositoryProvider).watchSchedules(elderId);
     });
 
-final todayMedicationIntakesProvider = StreamProvider<List<MedicationIntake>>((
-  ref,
-) {
-  final userId = ref.watch(authRepositoryProvider).currentUserId;
-  if (userId == null) return const Stream.empty();
-  return ref
-      .watch(medicationRepositoryProvider)
-      .watchIntakes(elderId: userId, day: DateTime.now());
-});
-
-final todayMedicationIntakesForElderProvider =
-    StreamProvider.family<List<MedicationIntake>, String>((ref, elderId) {
+final todayMedicationIntakesProvider =
+    StreamProvider.autoDispose<List<MedicationIntake>>((ref) {
+      final userId = ref.watch(authUserIdProvider).asData?.value;
+      if (userId == null) return const Stream.empty();
       return ref
           .watch(medicationRepositoryProvider)
-          .watchIntakes(elderId: elderId, day: DateTime.now());
+          .watchIntakes(
+            elderId: userId,
+            day:
+                ref.watch(_medicationDayProvider).asData?.value ??
+                _medicationDay(),
+          );
     });
+
+final todayMedicationIntakesForElderProvider = StreamProvider.autoDispose
+    .family<List<MedicationIntake>, String>((ref, elderId) {
+      return ref
+          .watch(medicationRepositoryProvider)
+          .watchIntakes(
+            elderId: elderId,
+            day:
+                ref.watch(_medicationDayProvider).asData?.value ??
+                _medicationDay(),
+          );
+    });
+
+final _medicationDayProvider = StreamProvider.autoDispose<DateTime>((
+  ref,
+) async* {
+  final today = _medicationDay();
+  yield today;
+  yield* Stream.periodic(
+    const Duration(seconds: 30),
+    (_) => _medicationDay(),
+  ).distinct();
+});
+
+DateTime _medicationDay() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+}
 
 final medicationHistoryProvider =
     StreamProvider.family<List<MedicationHistoryEntry>, String>((ref, elderId) {
@@ -53,5 +78,9 @@ final medicationHistorySyncProvider = FutureProvider.family<void, String>((
   );
   await ref
       .read(medicationRepositoryProvider)
-      .syncMissedDoses(elderId: elderId, schedules: schedules, now: DateTime.now());
+      .syncMissedDoses(
+        elderId: elderId,
+        schedules: schedules,
+        now: DateTime.now(),
+      );
 });

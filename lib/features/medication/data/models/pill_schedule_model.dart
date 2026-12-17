@@ -25,9 +25,11 @@ abstract final class PillScheduleModel {
 
   static Map<String, dynamic> toFirestore(PillSchedule schedule) => {
     'elderUserId': schedule.elderUserId,
-    'medicationName': schedule.medicationName,
+    'medicationName': schedule.medicationName.trim(),
     'dosage': schedule.dosage,
-    'instruction': schedule.instruction,
+    'instruction': schedule.instruction.trim().isEmpty
+        ? 'Uống sau ăn'
+        : schedule.instruction.trim(),
     'timesInMinutes': schedule.timesInMinutes,
     'startDate': Timestamp.fromDate(schedule.startDate),
     'endDate': schedule.endDate == null

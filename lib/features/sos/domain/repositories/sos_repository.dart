@@ -15,18 +15,9 @@ abstract interface class SosRepository {
     required double accuracy,
     required DateTime capturedAt,
   });
-  Future<void> markEnRoute({required String alertId, required String childId});
-  Future<void> markArrived({required String alertId, required String childId});
   Future<void> cancelAlert({
     required String alertId,
     required String userId,
     required String reason,
-  });
-  Future<void> resolveAlert({
-    required String alertId,
-    required String userId,
-    required String resolutionType,
-    String? note,
-    bool includeResolutionDetails = true,
   });
 }

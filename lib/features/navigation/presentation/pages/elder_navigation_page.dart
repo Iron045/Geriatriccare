@@ -6,12 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/app_brand.dart';
 import '../../../account_linking/presentation/pages/elder_account_linking_page.dart';
-import '../../../medication/presentation/pages/elder_medication_reminder_page.dart';
-import '../../../medication/data/services/medication_notification_service.dart';
-import '../../../location/presentation/providers/elder_location_providers.dart';
-import '../../../profile/presentation/pages/settings_page.dart';
 import '../../../care/presentation/pages/elder_care_page.dart';
 import '../../../home/presentation/pages/elder_home_page.dart';
+import '../../../location/presentation/providers/elder_location_providers.dart';
+import '../../../medication/data/services/medication_notification_service.dart';
+import '../../../medication/presentation/pages/elder_medication_reminder_page.dart';
+import '../../../profile/presentation/pages/settings_page.dart';
 import '../../../sos/data/services/fall_detection_service.dart';
 import '../../../sos/domain/entities/sos_alert.dart';
 import '../../../sos/presentation/pages/elder_sos_countdown_page.dart';
@@ -35,6 +35,7 @@ class _ElderNavigationPageState extends ConsumerState<ElderNavigationPage>
   Timer? _locationTimer;
   final FallDetectionService _fallDetectionService = FallDetectionService();
   bool _fallDialogOpen = false;
+  bool _publishingLocation = false;
 
   @override
   void initState() {
@@ -82,11 +83,21 @@ class _ElderNavigationPageState extends ConsumerState<ElderNavigationPage>
 
   Future<void> _publishLocation() async {
     final userId = widget.userId;
-    if (userId == null || userId.isEmpty) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (!mounted ||
+        _publishingLocation ||
+        userId == null ||
+        userId.isEmpty ||
+        (state != null && state != AppLifecycleState.resumed)) {
+      return;
+    }
+    _publishingLocation = true;
     try {
       await publishCurrentElderLocation(ref, userId);
     } catch (_) {
       // Keep the Elder home usable when offline or before rules are deployed.
+    } finally {
+      _publishingLocation = false;
     }
   }
 
@@ -99,7 +110,7 @@ class _ElderNavigationPageState extends ConsumerState<ElderNavigationPage>
     if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-                    builder: (_) => const ElderMedicationReminderPage(),
+        builder: (_) => const ElderMedicationReminderPage(),
       ),
     );
   }

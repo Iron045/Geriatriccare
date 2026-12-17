@@ -52,7 +52,7 @@ final class AccountLinkRepositoryImpl implements AccountLinkRepository {
     }
     if (target['role'] != 'elder') {
       throw const ValidationException(
-        'Tài khoản con cái chỉ có thể gửi liên kết cho người cao tuổi.',
+        'Chỉ có thể gửi yêu cầu liên kết cho người cao tuổi.',
       );
     }
     final elderId = target['uid'] as String?;
@@ -101,7 +101,7 @@ final class AccountLinkRepositoryImpl implements AccountLinkRepository {
       }
       final childId = data['childId'] as String?;
       if (childId == null || childId.isEmpty) {
-        throw const ValidationException('Tài khoản con cái không hợp lệ.');
+        throw const ValidationException('Tài khoản gửi yêu cầu không hợp lệ.');
       }
       transaction.update(linkReference, {
         'status': accept
@@ -125,8 +125,16 @@ final class AccountLinkRepositoryImpl implements AccountLinkRepository {
   }
 
   @override
-  Future<void> cancelRequest(String requestId) => _links.doc(requestId).update({
-    'status': LinkRequestStatus.cancelled.name,
-    'updatedAt': FieldValue.serverTimestamp(),
-  });
+  Future<void> cancelRequest(String requestId) =>
+      _firestore.runTransaction((transaction) async {
+        final reference = _links.doc(requestId);
+        final snapshot = await transaction.get(reference);
+        if (snapshot.data()?['status'] != LinkRequestStatus.pending.name) {
+          throw StateError('Yêu cầu không còn chờ phản hồi.');
+        }
+        transaction.update(reference, {
+          'status': LinkRequestStatus.cancelled.name,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
 }

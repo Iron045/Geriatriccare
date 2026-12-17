@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/app_error_dialog.dart';
+import '../../../../core/widgets/load_error_state.dart';
 import '../../../authentication/domain/entities/app_user.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../domain/entities/account_link_request.dart';
 import '../providers/account_link_providers.dart';
 import '../widgets/emergency_phone_card.dart';
+import '../widgets/link_request_dialog.dart';
+import 'caregiver_management_page.dart';
 
 class ChildAccountLinkingPage extends ConsumerWidget {
   const ChildAccountLinkingPage({super.key, required this.user});
@@ -19,11 +22,10 @@ class ChildAccountLinkingPage extends ConsumerWidget {
     return SafeArea(
       child: links.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Không thể tải yêu cầu liên kết:\n$error'),
-          ),
+        error: (error, _) => LoadErrorState(
+          message: 'Không thể tải yêu cầu liên kết:\n$error',
+          onRetry: () =>
+              ref.invalidate(childAccountLinksProvider(user.phoneNumber)),
         ),
         data: (items) => _ChildLinksContent(user: user, links: items),
       ),
@@ -55,29 +57,32 @@ class _ChildLinksContent extends ConsumerWidget {
         padding: const EdgeInsets.all(24),
         children: [
           Text(
-            'Người thân của tôi',
+            'Liên kết với Người cao tuổi',
             style: Theme.of(context).textTheme.headlineLarge,
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Gửi yêu cầu liên kết và theo dõi tài khoản cha mẹ của bạn.',
-            style: TextStyle(fontSize: 18, color: AppColors.textMuted),
+          Text(
+            user.role == UserRole.child
+                ? 'Liên kết với Người cao tuổi để theo dõi và thêm người chăm sóc.'
+                : 'Liên kết sẽ xuất hiện ở đây khi Người thân thêm số điện thoại của bạn.',
+            style: const TextStyle(fontSize: 18, color: AppColors.textMuted),
           ),
           const SizedBox(height: 18),
           const EmergencyPhoneCard(),
           const SizedBox(height: 22),
-          OutlinedButton.icon(
-            onPressed: () => _showLinkDialog(context, ref),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(64),
-              side: const BorderSide(color: AppColors.primary, width: 2),
+          if (user.role == UserRole.child)
+            OutlinedButton.icon(
+              onPressed: () => _showLinkDialog(context, ref),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(64),
+                side: const BorderSide(color: AppColors.primary, width: 2),
+              ),
+              icon: const Icon(Icons.person_add_alt_1_rounded),
+              label: const Text(
+                'Gửi yêu cầu liên kết',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+              ),
             ),
-            icon: const Icon(Icons.person_add_alt_1_rounded),
-            label: const Text(
-              'Gửi yêu cầu cho cha mẹ',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-            ),
-          ),
           if (pending.isNotEmpty) ...[
             const SizedBox(height: 26),
             const Text(
@@ -85,7 +90,13 @@ class _ChildLinksContent extends ConsumerWidget {
               style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 12),
-            ...pending.map((link) => _OutgoingRequestCard(link: link)),
+            ...pending.map(
+              (link) => _OutgoingRequestCard(
+                key: ValueKey(link.id),
+                link: link,
+                isCaregiver: user.role == UserRole.caregiver,
+              ),
+            ),
           ],
           const SizedBox(height: 28),
           const Text(
@@ -105,155 +116,147 @@ class _ChildLinksContent extends ConsumerWidget {
               ),
             )
           else
-            ...accepted.map((link) => _ElderLinkCard(link: link)),
+            for (final link in accepted) ...[
+              _ElderLinkCard(link: link),
+              if (user.role == UserRole.child) ...[
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          CaregiverManagementPage(elderId: link.elderId),
+                    ),
+                  ),
+                  icon: const Icon(Icons.manage_accounts_outlined),
+                  label: Text('Quản lý người chăm sóc · ${link.elderName}'),
+                ),
+              ],
+            ],
+          for (final link in links.where(
+            (link) =>
+                link.status == LinkRequestStatus.revoked ||
+                link.status == LinkRequestStatus.rejected,
+          ))
+            ListTile(
+              title: Text(link.elderName),
+              subtitle: Text(
+                link.status == LinkRequestStatus.revoked
+                    ? 'Liên kết đã được thu hồi'
+                    : 'Yêu cầu đã bị từ chối',
+              ),
+            ),
         ],
       ),
     );
   }
 
   Future<void> _showLinkDialog(BuildContext context, WidgetRef ref) async {
-    final enteredPhone = await showDialog<String>(
+    final repository = ref.read(accountLinkRepositoryProvider);
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (_) => const _LinkRequestDialog(),
-    );
-    if (enteredPhone == null || !context.mounted) return;
-    final elderPhone = _normalizePhone(enteredPhone);
-    final duplicate = links.any(
-      (link) =>
-          link.elderPhone == elderPhone &&
-          (link.status == LinkRequestStatus.pending ||
-              link.status == LinkRequestStatus.accepted),
-    );
-    if (duplicate) {
-      await WidgetsBinding.instance.endOfFrame;
-      if (context.mounted) {
-        await showAppErrorDialog(
-          context,
-          title: 'Không thể gửi yêu cầu',
-          message: 'Tài khoản này đã liên kết hoặc đang chờ xác nhận.',
-        );
-      }
-      return;
-    }
-    try {
-      await ref.read(accountLinkRepositoryProvider).createRequest(
-        AccountLinkRequest(
-          id: '',
-          elderId: '',
-          elderName: '',
-          elderPhone: elderPhone,
-          childPhone: user.phoneNumber,
-          childId: user.id,
-          childName: user.fullName,
-          relationship: 'Con',
-          status: LinkRequestStatus.pending,
-          createdAt: DateTime.now(),
+      barrierDismissible: false,
+      builder: (_) => LinkRequestDialog(
+        onSend: (phone) => repository.createRequest(
+          AccountLinkRequest(
+            id: '',
+            elderId: '',
+            elderName: '',
+            elderPhone: _normalizePhone(phone),
+            childPhone: user.phoneNumber,
+            childId: user.id,
+            childName: user.fullName,
+            relationship: 'Người thân',
+            status: LinkRequestStatus.pending,
+            createdAt: DateTime.now(),
+          ),
         ),
+      ),
+    );
+    if (saved == true && context.mounted) {
+      await showAppMessageDialog(
+        context,
+        message: 'Đã gửi yêu cầu. Vui lòng chờ Người cao tuổi phản hồi.',
+        type: AppMessageType.success,
       );
-      if (context.mounted) {
-        await showAppMessageDialog(
-          context,
-          message: 'Đã gửi yêu cầu. Vui lòng chờ cha/mẹ xác nhận.',
-          type: AppMessageType.success,
-        );
-      }
-    } catch (error) {
-      await WidgetsBinding.instance.endOfFrame;
-      if (context.mounted) {
-        await showAppErrorDialog(
-          context,
-          title: 'Không thể gửi yêu cầu',
-          message: error,
-        );
-      }
     }
   }
 }
 
-class _LinkRequestDialog extends StatefulWidget {
-  const _LinkRequestDialog();
-
-  @override
-  State<_LinkRequestDialog> createState() => _LinkRequestDialogState();
-}
-
-class _LinkRequestDialogState extends State<_LinkRequestDialog> {
-  final _phoneController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
-
-  @override
-  void dispose() {
-    _phoneController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Liên kết với cha mẹ'),
-    content: Form(
-      key: _formKey,
-      child: TextFormField(
-        controller: _phoneController,
-        autofocus: true,
-        keyboardType: TextInputType.phone,
-        decoration: const InputDecoration(
-          labelText: 'Số điện thoại của cha/mẹ',
-          hintText: 'Ví dụ: 0912345678',
-          prefixIcon: Icon(Icons.phone_rounded),
-          border: OutlineInputBorder(),
-        ),
-        validator: (value) {
-          final compact = value?.replaceAll(RegExp(r'\s'), '') ?? '';
-          return RegExp(r'^0\d{9}$').hasMatch(compact)
-              ? null
-              : 'Số điện thoại phải đủ 10 số và bắt đầu bằng 0';
-        },
-        onFieldSubmitted: (_) => _submit(),
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Hủy'),
-      ),
-      FilledButton(
-        onPressed: _submit,
-        child: const Text('Gửi yêu cầu'),
-      ),
-    ],
-  );
-
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
-    Navigator.of(context).pop(_phoneController.text.trim());
-  }
-}
-
-class _OutgoingRequestCard extends ConsumerWidget {
-  const _OutgoingRequestCard({required this.link});
+class _OutgoingRequestCard extends ConsumerStatefulWidget {
+  const _OutgoingRequestCard({
+    super.key,
+    required this.link,
+    required this.isCaregiver,
+  });
+  final bool isCaregiver;
   final AccountLinkRequest link;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Card(
-    child: ListTile(
-      contentPadding: const EdgeInsets.all(18),
-      leading: const CircleAvatar(
-        backgroundColor: Color(0xFFE4F5EA),
-        child: Icon(Icons.elderly_rounded, color: AppColors.success),
+  ConsumerState<_OutgoingRequestCard> createState() =>
+      _OutgoingRequestCardState();
+}
+
+class _OutgoingRequestCardState extends ConsumerState<_OutgoingRequestCard> {
+  bool _saving = false;
+
+  bool get _isInvitation =>
+      widget.isCaregiver && widget.link.invitedById != null;
+
+  Future<void> _cancel() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(accountLinkRepositoryProvider)
+          .cancelRequest(widget.link.id);
+    } catch (error) {
+      if (mounted) {
+        await showAppErrorDialog(
+          context,
+          title: 'Không thể cập nhật yêu cầu',
+          message: error is StateError ? error.message : error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final link = widget.link;
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(18),
+        leading: const CircleAvatar(
+          backgroundColor: Color(0xFFE4F5EA),
+          child: Icon(Icons.elderly_rounded, color: AppColors.success),
+        ),
+        title: Text(
+          link.elderName.isEmpty ? link.elderPhone : link.elderName,
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+        ),
+        subtitle: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _isInvitation
+                  ? 'Đang chờ Người thân hoàn tất liên kết.'
+                  : 'Đang chờ Người cao tuổi xác nhận • ${link.elderPhone}',
+            ),
+            if (_saving) const LinearProgressIndicator(),
+          ],
+        ),
+        trailing: _isInvitation
+            ? null
+            : IconButton(
+                tooltip: widget.isCaregiver ? 'Từ chối yêu cầu' : 'Hủy yêu cầu',
+                onPressed: _saving ? null : _cancel,
+                icon: const Icon(Icons.close_rounded, color: AppColors.danger),
+              ),
       ),
-      title: Text(
-        link.elderName.isEmpty ? link.elderPhone : link.elderName,
-        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-      ),
-      subtitle: Text('Đang chờ cha/mẹ xác nhận • ${link.elderPhone}'),
-      trailing: IconButton(
-        tooltip: 'Hủy yêu cầu',
-        onPressed: () =>
-            ref.read(accountLinkRepositoryProvider).cancelRequest(link.id),
-        icon: const Icon(Icons.close_rounded, color: AppColors.danger),
-      ),
-    ),
-  );
+    );
+  }
 }
 
 class _ElderLinkCard extends ConsumerWidget {

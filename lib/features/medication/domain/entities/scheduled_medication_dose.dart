@@ -17,6 +17,7 @@ List<ScheduledMedicationDose> buildMedicationDosesForDay(
   final dayStart = DateTime(day.year, day.month, day.day);
   final doses = <ScheduledMedicationDose>[];
   for (final schedule in schedules) {
+    if (!schedule.isActive) continue;
     final start = DateTime(
       schedule.startDate.year,
       schedule.startDate.month,

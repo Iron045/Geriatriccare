@@ -85,10 +85,11 @@ class _EmailOtpPageState extends ConsumerState<EmailOtpPage> {
         gender: widget.gender,
         code: code,
       );
+      if (!mounted) return;
       final userId = repository.currentUserId;
       if (userId != null) ref.invalidate(currentProfileProvider(userId));
       ref.invalidate(authUserIdProvider);
-      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+      Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (error) {
       if (mounted) await showAppErrorDialog(context, message: error);
     } finally {

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import 'fall_detector.dart';
@@ -15,21 +16,27 @@ final class FallDetectionService {
 
   void start({required void Function() onFallDetected}) {
     if (_subscription != null) return;
-    _subscription = accelerometerEventStream(
-      samplingPeriod: SensorInterval.gameInterval,
-    ).listen(
-      (event) {
-        final detected = _detector.addSample(
-          x: event.x,
-          y: event.y,
-          z: event.z,
-          measuredAt: DateTime.now(),
+    if (kIsWeb &&
+        defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) {
+      return;
+    }
+    _subscription =
+        accelerometerEventStream(
+          samplingPeriod: SensorInterval.gameInterval,
+        ).listen(
+          (event) {
+            final detected = _detector.addSample(
+              x: event.x,
+              y: event.y,
+              z: event.z,
+              measuredAt: DateTime.now(),
+            );
+            if (detected) onFallDetected();
+          },
+          onError: (_) => stop(),
+          cancelOnError: false,
         );
-        if (detected) onFallDetected();
-      },
-      onError: (_) => stop(),
-      cancelOnError: false,
-    );
   }
 
   void stop() {

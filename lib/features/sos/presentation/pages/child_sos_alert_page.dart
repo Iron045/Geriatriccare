@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/app_error_dialog.dart';
+import '../../../../core/widgets/load_error_state.dart';
 import '../../domain/entities/sos_alert.dart';
 import '../providers/sos_providers.dart';
 
@@ -28,7 +29,6 @@ class ChildSosAlertPage extends ConsumerStatefulWidget {
 
 class _ChildSosAlertPageState extends ConsumerState<ChildSosAlertPage> {
   bool _acknowledging = false;
-  bool _closingScheduled = false;
 
   Future<void> _acknowledge() async {
     if (_acknowledging) return;
@@ -71,104 +71,6 @@ class _ChildSosAlertPageState extends ConsumerState<ChildSosAlertPage> {
     }
   }
 
-  Future<void> _markEnRoute() => _runUpdate(
-    () => ref
-        .read(sosRepositoryProvider)
-        .markEnRoute(alertId: widget.alert.id, childId: widget.childId),
-  );
-
-  Future<void> _markArrived() => _runUpdate(
-    () => ref
-        .read(sosRepositoryProvider)
-        .markArrived(alertId: widget.alert.id, childId: widget.childId),
-  );
-
-  Future<void> _resolve() async {
-    final noteController = TextEditingController();
-    var outcome = 'safe';
-    final accepted = await showDialog<bool>(
-      context: context,
-      barrierDismissible: true,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Kết thúc cảnh báo SOS'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                initialValue: outcome,
-                decoration: const InputDecoration(labelText: 'Kết quả hỗ trợ'),
-                items: const [
-                  DropdownMenuItem(value: 'safe', child: Text('Đã an toàn')),
-                  DropdownMenuItem(
-                    value: 'hospitalized',
-                    child: Text('Đã đưa đến cơ sở y tế'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'false_alarm',
-                    child: Text('Báo động nhầm'),
-                  ),
-                ],
-                onChanged: (value) =>
-                    setDialogState(() => outcome = value ?? outcome),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: noteController,
-                maxLength: 300,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Ghi chú (không bắt buộc)',
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Đóng'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Hoàn tất'),
-            ),
-          ],
-        ),
-      ),
-    );
-    final note = noteController.text;
-    noteController.dispose();
-    if (accepted != true) return;
-    await _runUpdate(
-      () => ref
-          .read(sosRepositoryProvider)
-          .resolveAlert(
-            alertId: widget.alert.id,
-            userId: widget.childId,
-            resolutionType: outcome,
-            note: note,
-          ),
-    );
-  }
-
-  Future<void> _runUpdate(Future<void> Function() action) async {
-    if (_acknowledging) return;
-    setState(() => _acknowledging = true);
-    try {
-      await action();
-    } catch (error) {
-      if (mounted) {
-        await showAppErrorDialog(
-          context,
-          title: 'Không thể cập nhật SOS',
-          message: error,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _acknowledging = false);
-    }
-  }
-
   Future<void> _openLocation(SosAlert alert) async {
     final latitude = alert.latitude;
     final longitude = alert.longitude;
@@ -188,32 +90,39 @@ class _ChildSosAlertPageState extends ConsumerState<ChildSosAlertPage> {
     }
   }
 
-  void _closeWhenElderEnds(SosStatus status) {
-    if (_closingScheduled ||
-        (status != SosStatus.cancelled && status != SosStatus.resolved)) {
-      return;
-    }
-    _closingScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      await showAppMessageDialog(
-        context,
-        message: 'Cảnh báo SOS đã được kết thúc.',
-      );
-      if (mounted) Navigator.of(context).pop();
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    final liveAlert =
-        ref.watch(sosAlertProvider(widget.alert.id)).asData?.value ??
-        widget.alert;
-    _closeWhenElderEnds(liveAlert.status);
-    final acknowledged =
-        liveAlert.status != SosStatus.active && liveAlert.status.isOngoing;
+    final alertProvider = sosAlertProvider(widget.alert.id);
+    final current = ref.watch(alertProvider);
+    if (current.hasError || (current.hasValue && current.value == null)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Cảnh báo SOS')),
+        body: LoadErrorState(
+          message: 'Không thể xem cảnh báo này.',
+          onRetry: () => ref.invalidate(alertProvider),
+        ),
+      );
+    }
+    final liveAlert = current.asData?.value ?? widget.alert;
+    final pending = liveAlert.status == SosStatus.active;
+    final canAcknowledge = current.asData != null && pending;
+    final acknowledged = liveAlert.status == SosStatus.acknowledged;
     final isResponder = liveAlert.acknowledgedById == widget.childId;
-    final color = acknowledged ? AppColors.success : AppColors.danger;
+    final color = pending ? AppColors.danger : AppColors.success;
+    final title = switch (liveAlert.status) {
+      SosStatus.active => 'CẢNH BÁO SOS',
+      SosStatus.cancelled => 'CẢNH BÁO ĐÃ HỦY',
+      SosStatus.acknowledged => 'CẢNH BÁO ĐÃ ĐƯỢC TIẾP NHẬN',
+    };
+    final description = switch (liveAlert.status) {
+      SosStatus.active =>
+        '${widget.elderDisplayName} đang cần được hỗ trợ khẩn cấp!',
+      SosStatus.cancelled => 'Cảnh báo này đã được hủy.',
+      SosStatus.acknowledged =>
+        isResponder
+            ? 'Bạn đã tiếp nhận cảnh báo này.'
+            : 'Cảnh báo đã có người tiếp nhận.',
+    };
 
     return PopScope(
       canPop: true,
@@ -268,7 +177,7 @@ class _ChildSosAlertPageState extends ConsumerState<ChildSosAlertPage> {
                         ),
                         const SizedBox(height: 18),
                         Text(
-                          acknowledged ? 'ĐÃ TIẾP NHẬN SOS' : 'CẢNH BÁO SOS',
+                          title,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white,
@@ -278,9 +187,7 @@ class _ChildSosAlertPageState extends ConsumerState<ChildSosAlertPage> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          acknowledged
-                              ? 'Bạn đã thông báo cho người thân rằng cảnh báo đã được tiếp nhận.'
-                              : '${widget.elderDisplayName} đang cần được hỗ trợ khẩn cấp!',
+                          description,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white,
@@ -340,7 +247,7 @@ class _ChildSosAlertPageState extends ConsumerState<ChildSosAlertPage> {
                           ),
                         ),
                         const SizedBox(height: 14),
-                        if (!acknowledged)
+                        if (canAcknowledge)
                           OutlinedButton.icon(
                             onPressed: _acknowledging ? null : _acknowledge,
                             style: OutlinedButton.styleFrom(
@@ -360,58 +267,18 @@ class _ChildSosAlertPageState extends ConsumerState<ChildSosAlertPage> {
                                     ),
                                   )
                                 : const Icon(Icons.done_all_rounded),
-                            label: const Text('ĐÃ TIẾP NHẬN'),
-                          )
-                        else if (isResponder) ...[
-                          if (liveAlert.status == SosStatus.acknowledged)
-                            OutlinedButton.icon(
-                              onPressed: _acknowledging ? null : _markEnRoute,
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size.fromHeight(66),
-                                foregroundColor: Colors.white,
-                                side: const BorderSide(
-                                  color: Colors.white,
-                                  width: 3,
-                                ),
-                              ),
-                              icon: const Icon(Icons.directions_car_rounded),
-                              label: const Text('TÔI ĐANG ĐẾN'),
-                            ),
-                          if (liveAlert.status == SosStatus.enRoute)
-                            OutlinedButton.icon(
-                              onPressed: _acknowledging ? null : _markArrived,
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size.fromHeight(66),
-                                foregroundColor: Colors.white,
-                                side: const BorderSide(
-                                  color: Colors.white,
-                                  width: 3,
-                                ),
-                              ),
-                              icon: const Icon(Icons.location_on_rounded),
-                              label: const Text('TÔI ĐÃ ĐẾN'),
-                            ),
-                          if (liveAlert.status == SosStatus.arrived)
-                            OutlinedButton.icon(
-                              onPressed: _acknowledging ? null : _resolve,
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size.fromHeight(66),
-                                foregroundColor: Colors.white,
-                                side: const BorderSide(
-                                  color: Colors.white,
-                                  width: 3,
-                                ),
-                              ),
-                              icon: const Icon(Icons.task_alt_rounded),
-                              label: const Text('KẾT THÚC CẢNH BÁO'),
-                            ),
-                        ],
+                            label: const Text('TIẾP NHẬN'),
+                          ),
                         const SizedBox(height: 12),
-                        const Text(
-                          'Hãy liên hệ ngay và chỉ đóng màn hình sau khi đã tiếp nhận.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white70, fontSize: 16),
-                        ),
+                        if (canAcknowledge)
+                          const Text(
+                            'Chọn Tiếp nhận nếu bạn có thể hỗ trợ.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 16,
+                            ),
+                          ),
                       ],
                     ),
                   ),

@@ -2,10 +2,15 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
+import '../../../../core/config/server_endpoint.dart';
+import '../../../../core/error/app_exception.dart';
 import '../../domain/entities/medical_visit.dart';
+import '../../domain/medical_record_validation.dart';
+import '../../domain/medical_visit_group.dart';
 import '../../domain/repositories/medical_record_repository.dart';
 
 final class MedicalRecordRepositoryImpl implements MedicalRecordRepository {
@@ -14,11 +19,6 @@ final class MedicalRecordRepositoryImpl implements MedicalRecordRepository {
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
   final http.Client _httpClient;
-
-  static const _serverUrl = String.fromEnvironment(
-    'OTP_SERVER_URL',
-    defaultValue: 'http://192.168.1.12:3000',
-  );
 
   CollectionReference<Map<String, dynamic>> get _visits =>
       _firestore.collection('medical_visits');
@@ -62,6 +62,7 @@ final class MedicalRecordRepositoryImpl implements MedicalRecordRepository {
               notes: data['notes'] as String? ?? '',
               followUpDate: (data['followUpDate'] as Timestamp?)?.toDate(),
               createdById: data['createdById'] as String? ?? '',
+              visitNumber: data['visitNumber'] as int?,
               documents: documents,
             ),
           );
@@ -72,9 +73,40 @@ final class MedicalRecordRepositoryImpl implements MedicalRecordRepository {
 
   @override
   Future<String> createVisit(MedicalVisit visit) async {
-    final reference = await _visits.add({
+    validateMedicalVisit(visit, DateTime.now());
+    final diagnosisKey = medicalDiagnosisKey(visit.diagnosis);
+    final diseaseId = sha256.convert(utf8.encode(diagnosisKey)).toString();
+    final counter = _firestore
+        .collection('users')
+        .doc(visit.elderUserId)
+        .collection('medical_visit_counters')
+        .doc(diseaseId);
+    var initialCount = 0;
+    if (!(await counter.get(const GetOptions(source: Source.server))).exists) {
+      final existing = await _visits
+          .where('elderUserId', isEqualTo: visit.elderUserId)
+          .get(const GetOptions(source: Source.server));
+      var highest = 0;
+      for (final document in existing.docs) {
+        final data = document.data();
+        final diagnosis = data['diagnosis'] as String? ?? '';
+        if (medicalDiagnosisKey(diagnosis) != diagnosisKey) continue;
+        initialCount++;
+        final number = data['visitNumber'];
+        if (number is int && number > highest) highest = number;
+      }
+      if (highest > initialCount) initialCount = highest;
+    }
+    final reference = _visits.doc();
+    final fields = {
       'elderUserId': visit.elderUserId,
-      'visitDate': Timestamp.fromDate(visit.visitDate),
+      'visitDate': Timestamp.fromDate(
+        DateTime(
+          visit.visitDate.year,
+          visit.visitDate.month,
+          visit.visitDate.day,
+        ),
+      ),
       'hospitalName': visit.hospitalName,
       'department': visit.department,
       'doctorName': visit.doctorName,
@@ -87,6 +119,17 @@ final class MedicalRecordRepositoryImpl implements MedicalRecordRepository {
       'createdById': visit.createdById,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
+      'diseaseId': diseaseId,
+    };
+    await _firestore.runTransaction((transaction) async {
+      final current = await transaction.get(counter);
+      final number =
+          (current.data()?['lastNumber'] as int? ?? initialCount) + 1;
+      transaction.set(counter, {
+        'lastNumber': number,
+        'lastVisitId': reference.id,
+      });
+      transaction.set(reference, {...fields, 'visitNumber': number});
     });
     return reference.id;
   }
@@ -100,30 +143,34 @@ final class MedicalRecordRepositoryImpl implements MedicalRecordRepository {
     required Uint8List bytes,
     required String uploadedById,
   }) async {
+    validateMedicalDocument(fileName, contentType, bytes.length);
     final user = _auth.currentUser;
     if (user == null) throw StateError('Bạn cần đăng nhập để tải tài liệu.');
     final token = await user.getIdToken();
     if (token == null || token.isEmpty) {
       throw StateError('Không thể xác thực với máy chủ tải tài liệu.');
     }
-    final response = await _httpClient.post(
-      Uri.parse('$_serverUrl/medical-documents'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-      body: jsonEncode({
-        'elderId': elderId,
-        'visitId': visitId,
-        'fileName': fileName,
-        'contentType': contentType,
-        'data': base64Encode(bytes),
-      }),
+    final response = await _sendDocumentRequest(
+      _httpClient.post(
+        serverEndpoint('/medical-documents'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({
+          'elderId': elderId,
+          'visitId': visitId,
+          'fileName': fileName,
+          'contentType': contentType,
+          'data': base64Encode(bytes),
+        }),
+      ),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       var message = 'Không thể tải tệp lên máy chủ.';
       try {
-        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        final body =
+            jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         message = body['message'] as String? ?? message;
       } catch (_) {
         // Keep the friendly fallback message when the response is not JSON.
@@ -143,23 +190,24 @@ final class MedicalRecordRepositoryImpl implements MedicalRecordRepository {
     if (token == null || token.isEmpty) {
       throw StateError('Không thể xác thực với máy chủ tài liệu.');
     }
-    final response = await _httpClient.get(
-      Uri.parse('$_serverUrl/medical-documents/$visitId/$documentId'),
-      headers: {'Authorization': 'Bearer $token'},
+    final response = await _sendDocumentRequest(
+      _httpClient.get(
+        serverEndpoint('/medical-documents/$visitId/$documentId'),
+        headers: {'Authorization': 'Bearer $token'},
+      ),
     );
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response.bodyBytes;
     }
     var message = 'Không thể tải tài liệu từ máy chủ.';
     try {
-      final body = jsonDecode(utf8.decode(response.bodyBytes))
-          as Map<String, dynamic>;
+      final body =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       message = body['message'] as String? ?? message;
     } catch (_) {
-      final responseText = utf8.decode(
-        response.bodyBytes,
-        allowMalformed: true,
-      ).trim();
+      final responseText = utf8
+          .decode(response.bodyBytes, allowMalformed: true)
+          .trim();
       if (responseText.isNotEmpty && responseText.length <= 300) {
         message = responseText;
       }
@@ -178,9 +226,11 @@ final class MedicalRecordRepositoryImpl implements MedicalRecordRepository {
     if (token == null || token.isEmpty) {
       throw StateError('Không thể xác thực với máy chủ tài liệu.');
     }
-    final response = await _httpClient.post(
-      Uri.parse('$_serverUrl/medical-documents/$visitId/$documentId/open'),
-      headers: {'Authorization': 'Bearer $token'},
+    final response = await _sendDocumentRequest(
+      _httpClient.post(
+        serverEndpoint('/medical-documents/$visitId/$documentId/open'),
+        headers: {'Authorization': 'Bearer $token'},
+      ),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError(
@@ -192,6 +242,19 @@ final class MedicalRecordRepositoryImpl implements MedicalRecordRepository {
     if (path == null || path.isEmpty) {
       throw StateError('Máy chủ không trả về liên kết PDF.');
     }
-    return Uri.parse('$_serverUrl$path');
+    return serverEndpoint(path);
+  }
+
+  Future<http.Response> _sendDocumentRequest(
+    Future<http.Response> request,
+  ) async {
+    try {
+      return await request;
+    } on http.ClientException catch (error) {
+      throw NetworkException(
+        'Không thể kết nối máy chủ hồ sơ khám. Hãy kiểm tra kết nối và thử lại.',
+        error,
+      );
+    }
   }
 }

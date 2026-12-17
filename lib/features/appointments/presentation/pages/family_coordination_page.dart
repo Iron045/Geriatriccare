@@ -1,17 +1,24 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/link.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/app_error_dialog.dart';
+import '../../../../core/widgets/load_error_state.dart';
+import '../../../../core/widgets/save_form_dialog.dart';
 import '../../../account_linking/domain/entities/account_link_request.dart';
 import '../../../account_linking/presentation/providers/account_link_providers.dart';
 import '../../../authentication/domain/entities/app_user.dart';
 import '../../../medical_records/domain/entities/medical_visit.dart';
+import '../../../medical_records/domain/medical_visit_group.dart';
+import '../../../medical_records/domain/repositories/medical_record_repository.dart';
 import '../../../medical_records/presentation/providers/medical_record_providers.dart';
 import '../../domain/entities/medical_appointment.dart';
 import '../providers/appointment_providers.dart';
@@ -32,43 +39,88 @@ class FamilyCoordinationPage extends ConsumerWidget {
     if (id == null) {
       return const _EmptyState(
         icon: Icons.family_restroom_rounded,
-        message: 'Hãy liên kết với bố hoặc mẹ để cùng quản lý lịch khám.',
+        message:
+            'Hãy liên kết với Người cao tuổi để quản lý lịch khám và hồ sơ khám.',
       );
     }
     return DefaultTabController(
       length: 2,
-      child: SafeArea(
-        child: Column(
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 6),
-              child: TabBar(
-                tabs: [
-                  Tab(icon: Icon(Icons.event_available), text: 'Lịch khám'),
-                  Tab(icon: Icon(Icons.folder_shared), text: 'Hồ sơ khám'),
-                ],
+      child: Builder(
+        builder: (pageContext) => SafeArea(
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 16, 20, 6),
+                child: TabBar(
+                  tabs: [
+                    Tab(icon: Icon(Icons.event_available), text: 'Lịch khám'),
+                    Tab(icon: Icon(Icons.folder_shared), text: 'Hồ sơ khám'),
+                  ],
+                ),
               ),
-            ),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  _AppointmentList(elderId: id, user: user),
-                  _MedicalVisitList(elderId: id, user: user),
-                ],
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _AppointmentList(
+                      elderId: id,
+                      user: user,
+                      onComplete: (appointment) =>
+                          _completeAppointment(pageContext, ref, appointment),
+                    ),
+                    _MedicalVisitList(elderId: id, user: user),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+
+  Future<void> _completeAppointment(
+    BuildContext context,
+    WidgetRef ref,
+    MedicalAppointment appointment,
+  ) async {
+    final appointments = ref.read(appointmentRepositoryProvider);
+    final records = ref.read(medicalRecordRepositoryProvider);
+    final tabs = DefaultTabController.of(context);
+    try {
+      await appointments.completeAppointment(
+        appointmentId: appointment.id,
+        userId: user.id,
+      );
+    } catch (error) {
+      if (context.mounted) {
+        ref.invalidate(appointmentsForElderProvider(appointment.elderUserId));
+        await showAppErrorDialog(context, message: error);
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    await _showCreateMedicalVisitDialog(
+      context,
+      records,
+      elderId: appointment.elderUserId,
+      user: user,
+      initialHospital: appointment.hospitalName,
+      initialDate: appointment.scheduledAt,
+    );
+    if (context.mounted) tabs.animateTo(1);
+  }
 }
 
 class _AppointmentList extends ConsumerWidget {
-  const _AppointmentList({required this.elderId, required this.user});
+  const _AppointmentList({
+    required this.elderId,
+    required this.user,
+    required this.onComplete,
+  });
 
   final String elderId;
   final AppUser user;
+  final Future<void> Function(MedicalAppointment) onComplete;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,20 +128,19 @@ class _AppointmentList extends ConsumerWidget {
     final familyLinks = ref.watch(acceptedFamilyLinksProvider(elderId));
     return appointments.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => _EmptyState(
-        icon: Icons.cloud_off,
+      error: (error, _) => LoadErrorState(
         message: 'Không thể tải lịch khám: $error',
+        onRetry: () => ref.invalidate(appointmentsForElderProvider(elderId)),
       ),
       data: (items) => Scaffold(
         backgroundColor: Colors.transparent,
         floatingActionButton: FloatingActionButton.extended(
-          onPressed: familyLinks.hasValue
-              ? () => _createAppointment(
-                  context,
-                  ref,
-                  familyLinks.asData?.value ?? const <AccountLinkRequest>[],
-                )
-              : null,
+          heroTag: null,
+          onPressed: () => _createAppointment(
+            context,
+            ref,
+            familyLinks.asData?.value ?? const <AccountLinkRequest>[],
+          ),
           icon: const Icon(Icons.add),
           label: const Text('Thêm lịch'),
         ),
@@ -97,8 +148,22 @@ class _AppointmentList extends ConsumerWidget {
           onRefresh: () async =>
               ref.invalidate(appointmentsForElderProvider(elderId)),
           child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 96),
             children: [
+              if (familyLinks.hasError)
+                ListTile(
+                  title: const Text('Không thể tải danh sách người đưa đi.'),
+                  subtitle: const Text(
+                    'Bạn có thể tự phụ trách hoặc tạo lịch chưa phân công.',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Tải lại',
+                    icon: const Icon(Icons.refresh),
+                    onPressed: () =>
+                        ref.invalidate(acceptedFamilyLinksProvider(elderId)),
+                  ),
+                ),
               if (items.isEmpty)
                 const _EmptyCard(
                   icon: Icons.event_busy,
@@ -106,8 +171,12 @@ class _AppointmentList extends ConsumerWidget {
                 )
               else
                 ...items.map(
-                  (appointment) =>
-                      _AppointmentCard(appointment: appointment, user: user),
+                  (appointment) => _AppointmentCard(
+                    key: ValueKey(appointment.id),
+                    appointment: appointment,
+                    user: user,
+                    onComplete: onComplete,
+                  ),
                 ),
             ],
           ),
@@ -121,204 +190,136 @@ class _AppointmentList extends ConsumerWidget {
     WidgetRef ref,
     List<AccountLinkRequest> familyLinks,
   ) async {
+    final repository = ref.read(appointmentRepositoryProvider);
     final title = TextEditingController(text: 'Khám định kỳ');
     final hospital = TextEditingController();
     final department = TextEditingController();
     final note = TextEditingController();
-    final availableEscorts = familyLinks
-        .where(
-          (link) =>
-              link.status == LinkRequestStatus.accepted &&
-              link.childId != null &&
-              link.childId!.isNotEmpty,
-        )
-        .toList();
-    final myLink = availableEscorts.where((link) => link.childId == user.id);
-    String? selectedEscortId = myLink.isEmpty ? null : myLink.first.childId;
-    if (selectedEscortId == null && availableEscorts.isNotEmpty) {
-      selectedEscortId = availableEscorts.first.childId;
+    final userName = user.fullName.trim();
+    final escorts = <String, String>{
+      user.id: userName.isEmpty ? user.phoneNumber : userName,
+    };
+    for (final link in familyLinks) {
+      final id = link.childId;
+      if (link.status != LinkRequestStatus.accepted ||
+          link.elderId != elderId ||
+          id == null ||
+          id.isEmpty) {
+        continue;
+      }
+      final name = link.childName?.trim();
+      escorts.putIfAbsent(
+        id,
+        () => name == null || name.isEmpty ? link.childPhone : name,
+      );
     }
+    String selectedEscortId = '';
     var date = DateTime.now().add(const Duration(days: 1));
-    String? dateError;
     final formKey = GlobalKey<FormState>();
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          icon: const Icon(Icons.event_available_rounded, size: 42),
-          title: const Text('Thêm lịch khám'),
-          content: Form(
-            key: formKey,
-            child: SizedBox(
-              width: 520,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _FormSectionTitle(
-                      icon: Icons.local_hospital_outlined,
-                      title: 'Thông tin lịch khám',
-                    ),
-                  TextFormField(
-                    controller: title,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Nội dung khám *',
-                      hintText: 'Ví dụ: Khám tim mạch định kỳ',
-                      prefixIcon: Icon(Icons.medical_services_outlined),
-                    ),
-                    validator: _required,
+    final saved = await _showFormDialog(
+      context,
+      (_) => SaveFormDialog(
+        title: 'Thêm lịch khám',
+        builder: (dialogContext, rebuild) => Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: title,
+                decoration: const InputDecoration(labelText: 'Nội dung khám *'),
+                validator: _required,
+              ),
+              TextFormField(
+                controller: hospital,
+                decoration: const InputDecoration(
+                  labelText: 'Bệnh viện/Cơ sở khám *',
+                ),
+                validator: _required,
+              ),
+              TextFormField(
+                controller: department,
+                decoration: const InputDecoration(labelText: 'Khoa khám'),
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: selectedEscortId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Người đưa đi khám (có thể chọn sau)',
+                ),
+                items: [
+                  const DropdownMenuItem(
+                    value: '',
+                    child: Text('Chưa có người phụ trách'),
                   ),
-                    const SizedBox(height: 12),
-                  TextFormField(
-                    controller: hospital,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Bệnh viện/Cơ sở khám *',
-                      prefixIcon: Icon(Icons.local_hospital_outlined),
-                    ),
-                    validator: _required,
-                  ),
-                    const SizedBox(height: 12),
-                  TextFormField(
-                    controller: department,
-                    decoration: const InputDecoration(
-                      labelText: 'Khoa khám',
-                      prefixIcon: Icon(Icons.apartment_outlined),
-                    ),
-                  ),
-                    const SizedBox(height: 18),
-                    const _FormSectionTitle(
-                      icon: Icons.schedule_rounded,
-                      title: 'Thời gian và người phụ trách',
-                    ),
-                    if (availableEscorts.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          'Chưa có thành viên nào được liên kết để đưa đi khám.',
-                          style: TextStyle(
-                            color: AppColors.danger,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                  ...escorts.entries.map(
+                    (escort) => DropdownMenuItem(
+                      value: escort.key,
+                      child: Text(
+                        escort.key == user.id
+                            ? 'Tôi (${escort.value})'
+                            : escort.value,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedEscortId,
-                    decoration: const InputDecoration(
-                      labelText: 'Người đưa đi khám',
-                      prefixIcon: Icon(Icons.directions_car_filled_rounded),
                     ),
-                    items: availableEscorts
-                        .map(
-                          (link) => DropdownMenuItem(
-                            value: link.childId,
-                            child: Text(
-                              link.childId == user.id
-                                  ? 'Bạn (${user.fullName})'
-                                  : link.childName ?? link.childPhone,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) => selectedEscortId = value,
-                    validator: (value) => value == null
-                        ? 'Vui lòng chọn người đưa đi khám'
-                        : null,
                   ),
-                    const SizedBox(height: 8),
-                  _DatePickerTile(
-                    label: 'Thời gian khám *',
-                    value: date,
-                    includeTime: true,
-                    onTap: () async {
-                      final pickedDate = await showDatePicker(
-                        context: context,
-                        initialDate: date,
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime.now().add(
-                          const Duration(days: 3650),
-                        ),
-                      );
-                      if (pickedDate == null || !context.mounted) return;
-                      final pickedTime = await showTimePicker(
-                        context: context,
-                        initialTime: TimeOfDay.fromDateTime(date),
-                      );
-                      if (pickedTime != null) {
-                        setState(
-                          () {
-                            date = DateTime(
-                              pickedDate.year,
-                              pickedDate.month,
-                              pickedDate.day,
-                              pickedTime.hour,
-                              pickedTime.minute,
-                            );
-                            dateError = null;
-                          },
-                        );
-                      }
-                    },
-                  ),
-                    if (dateError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 12, top: 4),
-                        child: Text(
-                          dateError!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                            fontSize: 12,
-                          ),
-                        ),
+                ],
+                onChanged: (value) => selectedEscortId = value ?? '',
+              ),
+              _DatePickerTile(
+                label: 'Thời gian khám *',
+                value: date,
+                includeTime: true,
+                onTap: () async {
+                  final today = DateUtils.dateOnly(DateTime.now());
+                  final lastDate = DateTime(
+                    today.year + 10,
+                    today.month,
+                    today.day,
+                  );
+                  final initialDate = date.isBefore(today)
+                      ? today
+                      : date.isAfter(lastDate)
+                      ? lastDate
+                      : date;
+                  final picked = await showDatePicker(
+                    context: dialogContext,
+                    initialDate: initialDate,
+                    firstDate: today,
+                    lastDate: lastDate,
+                  );
+                  if (picked == null || !dialogContext.mounted) return;
+                  final time = await showTimePicker(
+                    context: dialogContext,
+                    initialTime: TimeOfDay.fromDateTime(date),
+                  );
+                  if (time != null && dialogContext.mounted) {
+                    rebuild(
+                      () => date = DateTime(
+                        picked.year,
+                        picked.month,
+                        picked.day,
+                        time.hour,
+                        time.minute,
                       ),
-                    const SizedBox(height: 12),
-                  TextFormField(
-                    controller: note,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Ghi chú chuẩn bị',
-                      hintText: 'Giấy tờ, nhịn ăn, thuốc đang sử dụng...',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                  ],
+                    );
+                  }
+                },
+              ),
+              TextFormField(
+                controller: note,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Ghi chú chuẩn bị',
                 ),
               ),
-            ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Hủy'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final validTime = date.isAfter(DateTime.now());
-                setState(() {
-                  dateError = validTime
-                      ? null
-                      : 'Thời gian khám phải sau thời điểm hiện tại';
-                });
-                if (formKey.currentState!.validate() && validTime) {
-                  Navigator.pop(dialogContext, true);
-                }
-              },
-              child: const Text('Lưu'),
-            ),
-          ],
         ),
-      ),
-    );
-    if (accepted == true) {
-      final escort = availableEscorts.firstWhere(
-        (link) => link.childId == selectedEscortId,
-      );
-      try {
-        await ref
-            .read(appointmentRepositoryProvider)
-            .createAppointment(
+        onSave: () async {
+          if (!formKey.currentState!.validate()) return false;
+          final escortName = escorts[selectedEscortId];
+          await repository.createAppointment(
             MedicalAppointment(
               id: '',
               elderUserId: elderId,
@@ -326,45 +327,99 @@ class _AppointmentList extends ConsumerWidget {
               hospitalName: hospital.text.trim(),
               department: department.text.trim(),
               scheduledAt: date,
-              status: AppointmentStatus.accepted,
+              status: escortName == null
+                  ? AppointmentStatus.unassigned
+                  : AppointmentStatus.accepted,
               createdById: user.id,
               note: note.text.trim(),
-              assigneeId: escort.childId,
-              assigneeName: escort.childName ?? escort.childPhone,
+              assigneeId: escortName == null ? null : selectedEscortId,
+              assigneeName: escortName,
             ),
-            );
-        if (context.mounted) {
-          await showAppMessageDialog(
-            context,
-            message: 'Đã thêm lịch khám và phân công người đưa đi khám.',
-            type: AppMessageType.success,
           );
-        }
-      } catch (error) {
-        if (context.mounted) {
-          await showAppErrorDialog(
-            context,
-            title: 'Không thể thêm lịch khám',
-            message: error,
-          );
-        }
-      }
-    }
+          return true;
+        },
+      ),
+    );
     title.dispose();
     hospital.dispose();
     department.dispose();
     note.dispose();
+    if (saved == true && context.mounted) {
+      await showAppMessageDialog(
+        context,
+        message: 'Đã thêm lịch khám.',
+        type: AppMessageType.success,
+      );
+    }
   }
 }
 
-class _AppointmentCard extends ConsumerWidget {
-  const _AppointmentCard({required this.appointment, required this.user});
+class _AppointmentCard extends ConsumerStatefulWidget {
+  const _AppointmentCard({
+    super.key,
+    required this.appointment,
+    required this.user,
+    required this.onComplete,
+  });
 
   final MedicalAppointment appointment;
   final AppUser user;
+  final Future<void> Function(MedicalAppointment) onComplete;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AppointmentCard> createState() => _AppointmentCardState();
+}
+
+class _AppointmentCardState extends ConsumerState<_AppointmentCard>
+    with WidgetsBindingObserver {
+  bool _saving = false;
+  Timer? _completionTimer;
+
+  MedicalAppointment get appointment => widget.appointment;
+  AppUser get user => widget.user;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleCompletionRefresh();
+  }
+
+  @override
+  void didUpdateWidget(_AppointmentCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _scheduleCompletionRefresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _scheduleCompletionRefresh();
+      setState(() {});
+    }
+  }
+
+  void _scheduleCompletionRefresh() {
+    _completionTimer?.cancel();
+    if (appointment.status != AppointmentStatus.accepted ||
+        appointment.assigneeId != user.id) {
+      return;
+    }
+    final remaining = appointment.scheduledAt.difference(DateTime.now());
+    if (remaining > Duration.zero) {
+      _completionTimer = Timer(remaining, () => setState(() {}));
+    }
+  }
+
+  @override
+  void dispose() {
+    _completionTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final mine = appointment.assigneeId == user.id;
     final canComplete = !DateTime.now().isBefore(appointment.scheduledAt);
     return Card(
@@ -395,9 +450,13 @@ class _AppointmentCard extends ConsumerWidget {
             if (appointment.note.isNotEmpty) Text(appointment.note),
             const SizedBox(height: 10),
             Text(
-              appointment.assigneeName == null
-                  ? 'Chưa có người đưa đi khám'
-                  : '${mine ? 'Bạn' : appointment.assigneeName} sẽ đưa đi khám',
+              switch (appointment.status) {
+                AppointmentStatus.completed => 'Đã hoàn thành',
+                AppointmentStatus.cancelled => 'Đã hủy',
+                AppointmentStatus.unassigned => 'Chưa phân công',
+                _ =>
+                  '${mine ? 'Bạn' : appointment.assigneeName ?? 'Người được phân công'} sẽ đưa đi khám',
+              },
               style: TextStyle(
                 color: appointment.assigneeName == null
                     ? AppColors.danger
@@ -420,13 +479,17 @@ class _AppointmentCard extends ConsumerWidget {
             ],
             if (appointment.status == AppointmentStatus.unassigned)
               FilledButton.icon(
-                onPressed: () => ref
-                    .read(appointmentRepositoryProvider)
-                    .acceptAppointment(
-                      appointmentId: appointment.id,
-                      userId: user.id,
-                      userName: user.fullName,
-                    ),
+                onPressed: _saving
+                    ? null
+                    : () => _runAction(
+                        () => ref
+                            .read(appointmentRepositoryProvider)
+                            .acceptAppointment(
+                              appointmentId: appointment.id,
+                              userId: user.id,
+                              userName: user.fullName,
+                            ),
+                      ),
                 icon: const Icon(Icons.volunteer_activism),
                 label: const Text('Tôi sẽ đưa đi'),
               )
@@ -437,8 +500,10 @@ class _AppointmentCard extends ConsumerWidget {
                     child: SizedBox(
                       height: 48,
                       child: FilledButton(
-                        onPressed: canComplete
-                            ? () => _completeAppointment(context, ref)
+                        onPressed: canComplete && !_saving
+                            ? () => _runAction(
+                                () => widget.onComplete(appointment),
+                              )
                             : null,
                         child: const Text('Hoàn thành'),
                       ),
@@ -449,12 +514,16 @@ class _AppointmentCard extends ConsumerWidget {
                     child: SizedBox(
                       height: 48,
                       child: OutlinedButton(
-                        onPressed: () => ref
-                            .read(appointmentRepositoryProvider)
-                            .releaseAppointment(
-                              appointmentId: appointment.id,
-                              userId: user.id,
-                            ),
+                        onPressed: _saving
+                            ? null
+                            : () => _runAction(
+                                () => ref
+                                    .read(appointmentRepositoryProvider)
+                                    .releaseAppointment(
+                                      appointmentId: appointment.id,
+                                      userId: user.id,
+                                    ),
+                              ),
                         child: const Text('Nhờ người khác'),
                       ),
                     ),
@@ -467,74 +536,143 @@ class _AppointmentCard extends ConsumerWidget {
     );
   }
 
-  Future<void> _completeAppointment(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    await ref
-        .read(appointmentRepositoryProvider)
-        .completeAppointment(appointmentId: appointment.id, userId: user.id);
-    if (!context.mounted) return;
-
-    DefaultTabController.of(context).animateTo(1);
-    await _showCreateMedicalVisitDialog(
-      context,
-      ref,
-      elderId: appointment.elderUserId,
-      user: user,
-      initialHospital: appointment.hospitalName,
-      initialDate: appointment.scheduledAt,
-    );
+  Future<void> _runAction(Future<void> Function() action) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await action();
+    } catch (error) {
+      if (mounted) {
+        ref.invalidate(appointmentsForElderProvider(appointment.elderUserId));
+        await showAppErrorDialog(context, message: error);
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 }
 
-class _MedicalVisitList extends ConsumerWidget {
+class _MedicalVisitList extends ConsumerStatefulWidget {
   const _MedicalVisitList({required this.elderId, required this.user});
 
   final String elderId;
   final AppUser user;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_MedicalVisitList> createState() => _MedicalVisitListState();
+}
+
+class _MedicalVisitListState extends ConsumerState<_MedicalVisitList> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final elderId = widget.elderId;
+    final user = widget.user;
+    final isSearching = _query.isNotEmpty;
     final visits = ref.watch(medicalVisitsForElderProvider(elderId));
     return visits.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => _EmptyState(
-        icon: Icons.cloud_off,
+      error: (error, _) => LoadErrorState(
         message: 'Không thể tải hồ sơ khám: $error',
+        onRetry: () => ref.invalidate(medicalVisitsForElderProvider(elderId)),
       ),
-      data: (items) => Scaffold(
-        backgroundColor: Colors.transparent,
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => _showCreateMedicalVisitDialog(
-            context,
-            ref,
-            elderId: elderId,
-            user: user,
+      data: (items) {
+        final groups = groupMedicalVisitsByDiagnosis(items, query: _query);
+        return Scaffold(
+          backgroundColor: Colors.transparent,
+          body: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            children: [
+              TextField(
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
+                onChanged: (value) => setState(() => _query = value.trim()),
+                decoration: InputDecoration(
+                  labelText: 'Tìm hồ sơ khám',
+                  hintText: 'Tên bệnh, lần khám, ngày hoặc bệnh viện',
+                  prefixIcon: const Icon(Icons.search),
+                  border: const OutlineInputBorder(),
+                  suffixIcon: !isSearching
+                      ? null
+                      : IconButton(
+                          tooltip: 'Xóa tìm kiếm',
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _query = '');
+                          },
+                        ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (items.isEmpty)
+                const _EmptyCard(
+                  icon: Icons.folder_off,
+                  message: 'Chưa có hồ sơ khám bệnh.',
+                )
+              else if (groups.isEmpty)
+                const _EmptyCard(
+                  icon: Icons.search_off,
+                  message: 'Không tìm thấy lần khám phù hợp.',
+                )
+              else
+                for (final group in groups)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    child: ExpansionTile(
+                      key: PageStorageKey<String>(
+                        'diagnosis:$elderId:$isSearching:${group.key}',
+                      ),
+                      initiallyExpanded: isSearching,
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.folder_shared_outlined),
+                      ),
+                      title: Text(
+                        group.diagnosis,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      subtitle: Text(
+                        '${group.visits.length} lần khám • Gần nhất: ${_date(group.visits.first.visitDate)}',
+                      ),
+                      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      children: [
+                        for (final visit in group.visits)
+                          _VisitCard(
+                            key: PageStorageKey<String>('visit:${visit.id}'),
+                            visit: visit,
+                            visitNumber: group.visitNumbers[visit.id]!,
+                            user: user,
+                            onDocumentAttached: () {
+                              if (mounted) {
+                                ref.invalidate(
+                                  medicalVisitsForElderProvider(elderId),
+                                );
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+            ],
           ),
-          icon: const Icon(Icons.note_add),
-          label: const Text('Thêm hồ sơ'),
-        ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 96),
-          children: [
-            if (items.isEmpty)
-              const _EmptyCard(
-                icon: Icons.folder_off,
-                message: 'Chưa có hồ sơ khám bệnh.',
-              )
-            else
-              ...items.map((visit) => _VisitCard(visit: visit, user: user)),
-          ],
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
 Future<void> _showCreateMedicalVisitDialog(
   BuildContext context,
-  WidgetRef ref, {
+  MedicalRecordRepository repository, {
   required String elderId,
   required AppUser user,
   String initialHospital = '',
@@ -544,115 +682,60 @@ Future<void> _showCreateMedicalVisitDialog(
   final diagnosis = TextEditingController();
   final conclusion = TextEditingController();
   var date = initialDate ?? DateTime.now();
-  final documents = <_PendingMedicalDocument>[];
   final formKey = GlobalKey<FormState>();
-  final accepted = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Thêm hồ sơ khám'),
-          content: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                   TextFormField(
-                     controller: hospital,
-                    decoration: const InputDecoration(labelText: 'Bệnh viện'),
-                     validator: _required,
-                   ),
-                   TextFormField(
-                     controller: diagnosis,
-                    decoration: const InputDecoration(labelText: 'Chẩn đoán'),
-                     validator: _required,
-                   ),
-                    TextFormField(
-                     controller: conclusion,
-                     maxLines: 3,
-                     decoration: const InputDecoration(
-                        labelText: 'Kết luận/Ghi chú',
-                     ),
-                   ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Ngày khám'),
-                      subtitle: Text(_date(date)),
-                      onTap: () async {
-                        final value = await showDatePicker(
-                          context: context,
-                          initialDate: date,
-                          firstDate: DateTime(2000),
-                          lastDate: DateTime.now(),
-                        );
-                        if (value != null) setState(() => date = value);
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      try {
-                        final document = await _pickMedicalDocument(context);
-                        if (document != null && context.mounted) {
-                          setState(() => documents.add(document));
-                        }
-                      } catch (error) {
-                        if (context.mounted) {
-                          await showAppErrorDialog(
-                            context,
-                            title: 'Không thể đọc tệp',
-                            message: error,
-                          );
-                        }
-                      }
-                    },
-                    icon: const Icon(Icons.attach_file),
-                    label: const Text('Thêm ảnh hoặc PDF'),
-                  ),
-                  ...documents.asMap().entries.map(
-                    (entry) => ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(
-                        entry.value.contentType == 'application/pdf'
-                            ? Icons.picture_as_pdf
-                            : Icons.image,
-                      ),
-                      title: Text(entry.value.fileName),
-                      trailing: IconButton(
-                        tooltip: 'Bỏ tệp',
-                        onPressed: () => setState(
-                          () => documents.removeAt(entry.key),
-                        ),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ),
-                  ),
-                  ],
-                ),
+  final saved = await _showFormDialog(
+    context,
+    (_) => SaveFormDialog(
+      title: 'Thêm hồ sơ khám',
+      builder: (dialogContext, rebuild) => Form(
+        key: formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: hospital,
+              decoration: const InputDecoration(labelText: 'Bệnh viện *'),
+              validator: _required,
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Hủy'),
+            TextFormField(
+              controller: diagnosis,
+              decoration: const InputDecoration(labelText: 'Chẩn đoán *'),
+              validator: _required,
             ),
-            FilledButton(
-              onPressed: () {
-                if (formKey.currentState!.validate()) {
-                  Navigator.pop(dialogContext, true);
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.numbers),
+              title: Text('Lần khám'),
+              subtitle: Text('Tự đánh số theo chẩn đoán khi lưu hồ sơ.'),
+            ),
+            TextFormField(
+              controller: conclusion,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Kết luận/Ghi chú'),
+            ),
+            _DatePickerTile(
+              label: 'Ngày khám *',
+              value: date,
+              onTap: () async {
+                final picked = await showDatePicker(
+                  context: dialogContext,
+                  initialDate: date.isAfter(DateTime.now())
+                      ? DateTime.now()
+                      : date,
+                  firstDate: DateTime(1900),
+                  lastDate: DateTime.now(),
+                );
+                if (picked != null && dialogContext.mounted) {
+                  rebuild(() => date = picked);
                 }
               },
-              child: const Text('Lưu'),
             ),
           ],
         ),
       ),
-  );
-  if (accepted == true) {
-    try {
-      final repository = ref.read(medicalRecordRepositoryProvider);
-      final visitId = await repository.createVisit(
+      onSave: () async {
+        if (!formKey.currentState!.validate()) return false;
+        await repository.createVisit(
           MedicalVisit(
             id: '',
             elderUserId: elderId,
@@ -662,57 +745,63 @@ Future<void> _showCreateMedicalVisitDialog(
             conclusion: conclusion.text.trim(),
             createdById: user.id,
           ),
-          );
-      for (final document in documents) {
-        await repository.attachDocument(
-          elderId: elderId,
-          visitId: visitId,
-          fileName: document.fileName,
-          contentType: document.contentType,
-          bytes: document.bytes,
-          uploadedById: user.id,
         );
-      }
-      if (context.mounted) {
-        await showAppMessageDialog(
-          context,
-          message: documents.isEmpty
-              ? 'Đã thêm hồ sơ khám.'
-              : 'Đã thêm hồ sơ và ${documents.length} tệp đính kèm.',
-          type: AppMessageType.success,
-        );
-      }
-    } catch (error) {
-      if (context.mounted) {
-        await showAppErrorDialog(
-          context,
-          title: 'Không thể thêm hồ sơ',
-          message: error,
-        );
-      }
-    }
-  }
+        return true;
+      },
+    ),
+  );
   hospital.dispose();
   diagnosis.dispose();
   conclusion.dispose();
+  if (saved == true && context.mounted) {
+    await showAppMessageDialog(
+      context,
+      message: 'Đã thêm hồ sơ khám. Mở hồ sơ để thêm ảnh hoặc PDF.',
+      type: AppMessageType.success,
+    );
+  }
+}
+
+Future<bool?> _showFormDialog(
+  BuildContext context,
+  WidgetBuilder builder,
+) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final route = DialogRoute<bool>(
+    context: context,
+    themes: InheritedTheme.capture(from: context, to: navigator.context),
+    barrierDismissible: false,
+    builder: builder,
+  );
+  final saved = await navigator.push(route);
+  await route.completed;
+  return saved;
 }
 
 class _VisitCard extends ConsumerWidget {
-  const _VisitCard({required this.visit, required this.user});
+  const _VisitCard({
+    super.key,
+    required this.visit,
+    required this.visitNumber,
+    required this.user,
+    required this.onDocumentAttached,
+  });
 
   final MedicalVisit visit;
+  final int visitNumber;
   final AppUser user;
+  final VoidCallback onDocumentAttached;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Card(
     margin: const EdgeInsets.only(bottom: 14),
     child: ExpansionTile(
-      leading: const CircleAvatar(child: Icon(Icons.medical_information)),
+      leading: const Icon(Icons.event_note_outlined),
       title: Text(
-        visit.diagnosis,
+        'Lần khám $visitNumber · ${_date(visit.visitDate)}',
         style: const TextStyle(fontWeight: FontWeight.w900),
       ),
-      subtitle: Text('${_date(visit.visitDate)} • ${visit.hospitalName}'),
+      subtitle: Text(visit.hospitalName),
       childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -755,10 +844,31 @@ class _VisitCard extends ConsumerWidget {
       try {
         final uri = await ref
             .read(medicalRecordRepositoryProvider)
-            .createDocumentOpenUrl(
-              visitId: visit.id,
-              documentId: document.id,
-            );
+            .createDocumentOpenUrl(visitId: visit.id, documentId: document.id);
+        if (!context.mounted) return;
+        if (kIsWeb) {
+          await showDialog<void>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(document.fileName),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Đóng'),
+                ),
+                Link(
+                  uri: uri,
+                  target: LinkTarget.blank,
+                  builder: (_, followLink) => FilledButton(
+                    onPressed: followLink,
+                    child: const Text('Mở PDF'),
+                  ),
+                ),
+              ],
+            ),
+          );
+          return;
+        }
         final opened = await launchUrl(
           uri,
           mode: LaunchMode.externalApplication,
@@ -823,16 +933,18 @@ class _VisitCard extends ConsumerWidget {
 
   Future<void> _selectSource(BuildContext context, WidgetRef ref) async {
     try {
+      final repository = ref.read(medicalRecordRepositoryProvider);
       final document = await _pickMedicalDocument(context);
-      if (document == null) return;
-      await ref.read(medicalRecordRepositoryProvider).attachDocument(
-          elderId: visit.elderUserId,
-          visitId: visit.id,
-          fileName: document.fileName,
-          contentType: document.contentType,
-          bytes: document.bytes,
-          uploadedById: user.id,
-        );
+      if (document == null || !context.mounted) return;
+      await repository.attachDocument(
+        elderId: visit.elderUserId,
+        visitId: visit.id,
+        fileName: document.fileName,
+        contentType: document.contentType,
+        bytes: document.bytes,
+        uploadedById: user.id,
+      );
+      onDocumentAttached();
       if (context.mounted) {
         await showAppMessageDialog(
           context,
@@ -892,7 +1004,7 @@ Future<_PendingMedicalDocument?> _pickMedicalDocument(
       ),
     ),
   );
-  if (source == null) return null;
+  if (source == null || !context.mounted) return null;
 
   if (source == 'file') {
     final file = await FilePicker.pickFile(
@@ -923,46 +1035,18 @@ Future<_PendingMedicalDocument?> _pickMedicalDocument(
   );
 }
 
-class _FormSectionTitle extends StatelessWidget {
-  const _FormSectionTitle({required this.icon, required this.title});
-
-  final IconData icon;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Row(
-      children: [
-        Icon(icon, size: 21, color: AppColors.primary),
-        const SizedBox(width: 8),
-        Text(
-          title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-        ),
-      ],
-    ),
-  );
-}
-
 class _DatePickerTile extends StatelessWidget {
   const _DatePickerTile({
     required this.label,
     required this.value,
     required this.onTap,
-    this.emptyText = 'Chưa chọn',
     this.includeTime = false,
-    this.allowClear = false,
-    this.onClear,
   });
 
   final String label;
   final DateTime? value;
   final VoidCallback onTap;
-  final String emptyText;
   final bool includeTime;
-  final bool allowClear;
-  final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -974,18 +1058,12 @@ class _DatePickerTile extends StatelessWidget {
       title: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text(
         value == null
-            ? emptyText
+            ? 'Chưa chọn'
             : includeTime
             ? _dateTime(value!)
             : _date(value!),
       ),
-      trailing: allowClear && value != null
-          ? IconButton(
-              tooltip: 'Bỏ ngày đã chọn',
-              onPressed: onClear,
-              icon: const Icon(Icons.close),
-            )
-          : const Icon(Icons.edit_calendar_outlined),
+      trailing: const Icon(Icons.edit_calendar_outlined),
       onTap: onTap,
     ),
   );

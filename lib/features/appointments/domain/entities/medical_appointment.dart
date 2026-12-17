@@ -1,4 +1,18 @@
-enum AppointmentStatus { unassigned, assigned, accepted, completed, cancelled }
+enum AppointmentStatus {
+  unassigned,
+  assigned,
+  accepted,
+  completed,
+  cancelled;
+
+  static AppointmentStatus fromStoredValue(Object? value) {
+    if (value == assigned.name) return accepted;
+    return values.firstWhere(
+      (status) => status.name == value,
+      orElse: () => unassigned,
+    );
+  }
+}
 
 class MedicalAppointment {
   const MedicalAppointment({

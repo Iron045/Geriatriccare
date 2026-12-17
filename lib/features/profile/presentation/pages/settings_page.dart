@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/app_error_dialog.dart';
+import '../../../../core/widgets/save_form_dialog.dart';
 import '../../../authentication/domain/entities/app_user.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../voice_reminder/presentation/pages/voice_recorder_page.dart';
@@ -51,43 +52,37 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     } catch (error) {
       if (!mounted) return;
       await showAppErrorDialog(context, message: error);
-      setState(() => signingOut = false);
+      if (mounted) setState(() => signingOut = false);
     }
   }
 
   Future<void> _editProfile(AppUser user) async {
-    final name = TextEditingController(text: user.fullName);
+    final repository = ref.read(authRepositoryProvider);
+    var name = user.fullName;
     var gender = user.gender;
     final formKey = GlobalKey<FormState>();
-    final save = await showDialog<bool>(
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Chỉnh sửa hồ sơ'),
-        content: Form(
+      barrierDismissible: false,
+      builder: (_) => SaveFormDialog(
+        title: 'Chỉnh sửa hồ sơ',
+        saveLabel: 'Lưu thay đổi',
+        builder: (context, rebuild) => Form(
           key: formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextFormField(
-                controller: name,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Họ và tên',
-                  prefixIcon: Icon(Icons.person_outline),
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) => value == null || value.trim().length < 2
-                    ? 'Vui lòng nhập họ và tên'
+                initialValue: user.fullName,
+                decoration: const InputDecoration(labelText: 'Họ và tên'),
+                validator: (value) => (value?.trim().length ?? 0) < 2
+                    ? 'Họ tên phải có ít nhất 2 ký tự'
                     : null,
+                onSaved: (value) => name = value!.trim(),
               ),
-              const SizedBox(height: 16),
               DropdownButtonFormField<UserGender>(
                 initialValue: gender,
-                decoration: const InputDecoration(
-                  labelText: 'Giới tính',
-                  prefixIcon: Icon(Icons.wc_rounded),
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'Giới tính'),
                 items: const [
                   DropdownMenuItem(value: UserGender.male, child: Text('Nam')),
                   DropdownMenuItem(value: UserGender.female, child: Text('Nữ')),
@@ -103,49 +98,33 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(dialogContext, true);
-              }
-            },
-            child: const Text('Lưu thay đổi'),
-          ),
-        ],
+        onSave: () async {
+          final form = formKey.currentState!;
+          if (!form.validate()) return false;
+          form.save();
+          await repository.saveProfile(
+            AppUser(
+              id: user.id,
+              email: user.email,
+              phoneNumber: user.phoneNumber,
+              fullName: name,
+              role: user.role,
+              createdAt: user.createdAt,
+              gender: gender,
+            ),
+          );
+          return true;
+        },
       ),
     );
-    if (save == true) {
-      try {
-        await ref
-            .read(authRepositoryProvider)
-            .saveProfile(
-              AppUser(
-                id: user.id,
-                email: user.email,
-                phoneNumber: user.phoneNumber,
-                fullName: name.text.trim(),
-                role: user.role,
-                createdAt: user.createdAt,
-                gender: gender,
-              ),
-            );
-        ref.invalidate(currentProfileProvider(user.id));
-      } catch (error) {
-        if (mounted) {
-          await showAppErrorDialog(
-            context,
-            title: 'Không thể cập nhật',
-            message: error,
-          );
-        }
-      }
+    if (saved == true && mounted) {
+      ref.invalidate(currentProfileProvider(user.id));
+      await showAppMessageDialog(
+        context,
+        message: 'Đã cập nhật thông tin.',
+        type: AppMessageType.success,
+      );
     }
-    name.dispose();
   }
 
   @override

@@ -26,51 +26,6 @@ class _ElderRecordBloodPressurePageState
 
   BloodPressureStatus get status => classifyBloodPressure(systolic, diastolic);
 
-  Future<void> handleStatusCta() async {
-    if (status.code == BloodPressureStatusCode.optimal) {
-      await save();
-      return;
-    }
-    if (status.code == BloodPressureStatusCode.normal) {
-      await save();
-      return;
-    }
-    if (status.isUrgent) {
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          icon: const Icon(
-            Icons.emergency_rounded,
-            color: AppColors.danger,
-            size: 48,
-          ),
-          title: const Text('Hướng dẫn khẩn cấp'),
-          content: const Text(
-            'Ngồi nghỉ và đo lại ngay. Nếu có đau ngực, khó thở, yếu hoặc tê, thay đổi thị lực hay khó nói, hãy gọi cấp cứu 115.',
-          ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-              child: const Text('Đã hiểu'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-    _resetMeasurements();
-  }
-
-  void _resetMeasurements() {
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() {
-      systolic = 120;
-      diastolic = 80;
-    });
-  }
-
   Future<void> save() async {
     if (systolic <= diastolic) {
       await showAppErrorDialog(
@@ -95,7 +50,7 @@ class _ElderRecordBloodPressurePageState
       if (!mounted) return;
       await showAppMessageDialog(
         context,
-        message: 'Đã lưu kết quả huyết áp lên Firebase.',
+        message: 'Đã lưu kết quả huyết áp.\n${status.title}\n${status.message}',
         type: AppMessageType.success,
       );
       if (!mounted) return;
@@ -187,12 +142,12 @@ class _ElderRecordBloodPressurePageState
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
-                        onPressed: loading ? null : handleStatusCta,
+                        onPressed: loading ? null : save,
                         style: OutlinedButton.styleFrom(
                           foregroundColor: status.uiColor,
                         ),
                         icon: Icon(status.ctaIcon),
-                        label: Text(status.ctaLabel),
+                        label: const Text('Lưu kết quả đo'),
                       ),
                     ],
                   ),
@@ -291,7 +246,7 @@ class _CounterState extends State<_Counter> {
     final enteredValue = int.tryParse(_controller.text);
     final validValue = enteredValue == null
         ? widget.value
-        : enteredValue.clamp(widget.minimum, widget.maximum) as int;
+        : enteredValue.clamp(widget.minimum, widget.maximum);
     if (validValue != widget.value) widget.onChanged(validValue);
     if (_controller.text != validValue.toString()) {
       _controller.text = validValue.toString();

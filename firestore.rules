@@ -30,14 +30,30 @@ service cloud.firestore {
           in ['child', 'caregiver'];
     }
 
+    function validMedicationSchedule(data) {
+      return data.medicationName is string && data.medicationName.size() > 0
+        && data.dosage is string && data.dosage.matches('^([1-9]|1[0-9]|20) viên$')
+        && data.instruction is string
+        && data.timesInMinutes is list && data.timesInMinutes.size() == 1
+        && data.timesInMinutes[0] is int
+        && data.timesInMinutes[0] >= 0 && data.timesInMinutes[0] < 1440
+        && data.startDate is timestamp && data.isActive is bool
+        && (data.endDate == null || (data.endDate is timestamp && data.endDate >= data.startDate));
+    }
+
     match /users/{userId} {
       allow create: if ownsUser(userId)
         && request.resource.data.role in ['elder', 'child', 'caregiver']
         && request.resource.data.gender in ['male', 'female', 'other']
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
         && request.resource.data.phoneNumber is string
         && request.resource.data.email == request.auth.token.email;
       allow read: if ownsUser(userId) || isLinkedChild(userId);
       allow update: if ownsUser(userId)
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.gender in ['male', 'female', 'other']
         && request.resource.data.role == resource.data.role
         && request.resource.data.phoneNumber == resource.data.phoneNumber
         && request.resource.data.email == resource.data.email
@@ -70,6 +86,7 @@ service cloud.firestore {
 
     match /health_records/{recordId} {
       allow create: if signedIn()
+        && hasRole(request.auth.uid, 'elder')
         && request.resource.data.elderUserId == request.auth.uid
         && request.resource.data.systolicBp is int
         && request.resource.data.diastolicBp is int
@@ -98,11 +115,21 @@ service cloud.firestore {
     match /medical_appointments/{appointmentId} {
       allow create: if signedIn()
         && request.resource.data.createdById == request.auth.uid
-        && request.resource.data.status == 'accepted'
         && request.resource.data.scheduledAt is timestamp
-        && request.resource.data.assigneeId is string
-        && request.resource.data.assigneeName is string
-        && exists(/databases/$(database)/documents/care_relationships/$(request.resource.data.elderUserId + '_' + request.resource.data.assigneeId))
+        && request.resource.data.scheduledAt > request.time
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.hospitalName is string
+        && request.resource.data.hospitalName.size() > 0
+        && (
+          (request.resource.data.status == 'unassigned'
+            && request.resource.data.assigneeId == null
+            && request.resource.data.assigneeName == null)
+          || (request.resource.data.status == 'accepted'
+            && request.resource.data.assigneeId is string
+            && request.resource.data.assigneeName is string
+            && exists(/databases/$(database)/documents/care_relationships/$(request.resource.data.elderUserId + '_' + request.resource.data.assigneeId)))
+        )
         && (
           request.resource.data.elderUserId == request.auth.uid
           || isLinkedChild(request.resource.data.elderUserId)
@@ -123,13 +150,23 @@ service cloud.firestore {
               .hasOnly(['status', 'assigneeId', 'assigneeName', 'acceptedAt', 'updatedAt'])
           )
           || (
-            resource.data.status == 'accepted'
+            resource.data.status in ['assigned', 'accepted']
             && resource.data.assigneeId == request.auth.uid
-            && request.resource.data.status in ['unassigned', 'completed']
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'status', 'assigneeId', 'assigneeName', 'releasedById',
-              'completedById', 'completedAt', 'updatedAt'
-            ])
+            && (
+              (request.resource.data.status == 'unassigned'
+                && request.resource.data.assigneeId == null
+                && request.resource.data.assigneeName == null
+                && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['status', 'assigneeId', 'assigneeName', 'releasedById', 'updatedAt']))
+              || (request.resource.data.status == 'completed'
+                && resource.data.scheduledAt is timestamp
+                && resource.data.scheduledAt <= request.time
+                && request.resource.data.completedById == request.auth.uid
+                && request.resource.data.completedAt == request.time
+                && request.resource.data.updatedAt == request.time
+                && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['status', 'completedById', 'completedAt', 'updatedAt']))
+            )
           )
         );
       allow delete: if false;
@@ -171,10 +208,51 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /users/{elderId}/medical_visit_counters/{diseaseId} {
+      function validCounterWrite() {
+        let counter = request.resource.data;
+        let visit = /databases/$(database)/documents/medical_visits/$(counter.lastVisitId);
+        return (ownsUser(elderId) || isLinkedChild(elderId))
+          && diseaseId.matches('^[a-f0-9]{64}$')
+          && counter.keys().hasOnly(['lastNumber', 'lastVisitId'])
+          && counter.lastNumber is int
+          && counter.lastNumber > 0
+          && counter.lastVisitId is string
+          && !exists(visit)
+          && getAfter(visit).data.elderUserId == elderId
+          && getAfter(visit).data.diseaseId == diseaseId
+          && getAfter(visit).data.visitNumber == counter.lastNumber
+          && getAfter(visit).data.createdById == request.auth.uid;
+      }
+
+      allow get: if ownsUser(elderId) || isLinkedChild(elderId);
+      allow create: if validCounterWrite();
+      allow update: if validCounterWrite()
+        && request.resource.data.lastNumber == resource.data.lastNumber + 1;
+      allow list, delete: if false;
+    }
+
     match /medical_visits/{visitId} {
+      function validVisitNumber() {
+        let visit = request.resource.data;
+        let counter = /databases/$(database)/documents/users/$(visit.elderUserId)/medical_visit_counters/$(visit.diseaseId);
+        return visit.diseaseId is string
+          && visit.visitNumber is int
+          && visit.visitNumber > 0
+          && getAfter(counter).data.lastVisitId == visitId
+          && getAfter(counter).data.lastNumber == visit.visitNumber;
+      }
+
       allow create: if signedIn()
         && request.resource.data.createdById == request.auth.uid
         && request.resource.data.visitDate is timestamp
+        && request.resource.data.visitDate <= request.time
+        && request.resource.data.hospitalName is string
+        && request.resource.data.hospitalName.size() > 0
+        && request.resource.data.diagnosis is string
+        && request.resource.data.diagnosis.size() > 0
+        && (!request.resource.data.keys().hasAny(['visitNumber', 'diseaseId'])
+          || validVisitNumber())
         && (
           request.resource.data.elderUserId == request.auth.uid
           || isLinkedChild(request.resource.data.elderUserId)
@@ -207,22 +285,28 @@ service cloud.firestore {
     }
 
     match /medication_schedules/{scheduleId} {
-      allow create: if signedIn()
-        && (
-          request.resource.data.elderUserId == request.auth.uid
-          || isLinkedChild(request.resource.data.elderUserId)
+      function canManageSchedule(elderId) {
+        return elderId is string && (
+          (ownsUser(elderId) && hasRole(elderId, 'elder'))
+          || (isLinkedChild(elderId) && isCareProvider(request.auth.uid))
         );
+      }
+
+      allow create: if canManageSchedule(request.resource.data.elderUserId)
+        && validMedicationSchedule(request.resource.data)
+        && request.resource.data.isActive == true;
       allow read: if signedIn() && (
         resource.data.elderUserId == request.auth.uid
         || isLinkedChild(resource.data.elderUserId)
       );
-      allow update: if signedIn()
-        && request.resource.data.elderUserId == resource.data.elderUserId
-        && resource.data.elderUserId == request.auth.uid;
-      allow delete: if signedIn() && (
-        resource.data.elderUserId == request.auth.uid
-        || isLinkedChild(resource.data.elderUserId)
-        );
+      allow update: if canManageSchedule(resource.data.elderUserId)
+        && resource.data.get('isActive', true) != false
+        && request.resource.data.isActive == false
+        && request.resource.data.stoppedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['isActive', 'stoppedAt', 'updatedAt']);
+      allow delete: if false;
     }
 
     match /medication_intakes/{intakeId} {
@@ -240,7 +324,8 @@ service cloud.firestore {
 
     match /account_links/{linkId} {
       allow create: if signedIn()
-        && isCareProvider(request.auth.uid)
+        && hasRole(request.auth.uid, 'child')
+        && !request.resource.data.keys().hasAny(['invitedById'])
         && request.resource.data.childId == request.auth.uid
         && request.resource.data.childPhone == myPhone()
         && request.resource.data.elderPhone is string
@@ -265,6 +350,8 @@ service cloud.firestore {
         (
           resource.data.elderId == request.auth.uid
           && hasRole(request.auth.uid, 'elder')
+          && !resource.data.keys().hasAny(['invitedById'])
+          && hasRole(resource.data.childId, 'child')
           && resource.data.status == 'pending'
           && request.resource.data.status in ['accepted', 'rejected']
           && request.resource.data.diff(resource.data).affectedKeys()
@@ -274,6 +361,7 @@ service cloud.firestore {
         (
           resource.data.childId == request.auth.uid
           && isCareProvider(request.auth.uid)
+          && !resource.data.keys().hasAny(['invitedById'])
           && resource.data.status == 'pending'
           && request.resource.data.status == 'cancelled'
           && request.resource.data.diff(resource.data).affectedKeys()
@@ -303,7 +391,9 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.elderId == request.auth.uid
         && hasRole(request.auth.uid, 'elder')
+        && hasRole(request.resource.data.childId, 'child')
         && request.resource.data.status == 'accepted'
+        && !getAfter(/databases/$(database)/documents/account_links/$(request.resource.data.invitationId)).data.keys().hasAny(['invitedById'])
         && relationshipId == request.auth.uid + '_' + request.resource.data.childId
         && getAfter(/databases/$(database)/documents/account_links/$(request.resource.data.invitationId)).data.elderId
           == request.auth.uid
@@ -336,7 +426,7 @@ service cloud.firestore {
       allow update: if signedIn() && (
         (
           resource.data.elderUserId == request.auth.uid
-          && resource.data.status in ['active', 'acknowledged', 'enRoute', 'arrived']
+          && resource.data.status in ['active', 'acknowledged']
           && request.resource.data.status == resource.data.status
           && request.resource.data.latitude is number
           && request.resource.data.longitude is number
@@ -357,67 +447,15 @@ service cloud.firestore {
         )
         ||
         (
-          isLinkedChild(resource.data.elderUserId)
-          && resource.data.acknowledgedById == request.auth.uid
-          && (
-            (
-              resource.data.status == 'acknowledged'
-              && request.resource.data.status == 'enRoute'
-              && request.resource.data.enRouteAt is timestamp
-              && request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['status', 'enRouteAt'])
-            )
-            ||
-            (
-              resource.data.status == 'enRoute'
-              && request.resource.data.status == 'arrived'
-              && request.resource.data.arrivedAt is timestamp
-              && request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['status', 'arrivedAt'])
-            )
-            ||
-            (
-              resource.data.status == 'arrived'
-              && request.resource.data.status == 'resolved'
-              && request.resource.data.resolvedAt is timestamp
-              && request.resource.data.resolvedById == request.auth.uid
-              && request.resource.data.resolutionType in ['safe', 'hospitalized', 'false_alarm']
-              && request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['status', 'resolvedAt', 'resolvedById', 'resolutionType', 'resolutionNote'])
-            )
-          )
-        )
-        ||
-        (
           resource.data.elderUserId == request.auth.uid
-          && resource.data.status in ['active', 'acknowledged', 'enRoute', 'arrived']
+          && resource.data.status == 'active'
+          && request.resource.data.status == 'cancelled'
           && request.resource.data.resolvedAt is timestamp
-          && (
-            (
-              resource.data.status == 'active'
-              && request.resource.data.status == 'cancelled'
-              && request.resource.data.cancelledById == request.auth.uid
-              && request.resource.data.cancellationReason is string
-              && request.resource.data.cancellationReason.size() > 0
-              && request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['status', 'resolvedAt', 'cancelledById', 'cancellationReason'])
-            )
-            ||
-            (
-              resource.data.status != 'active'
-              && request.resource.data.status == 'resolved'
-              && (
-                request.resource.data.diff(resource.data).affectedKeys()
-                  .hasOnly(['status', 'resolvedAt'])
-                || (
-                  request.resource.data.resolvedById == request.auth.uid
-                  && request.resource.data.resolutionType == 'safe'
-                  && request.resource.data.diff(resource.data).affectedKeys()
-                    .hasOnly(['status', 'resolvedAt', 'resolvedById', 'resolutionType', 'resolutionNote'])
-                )
-              )
-            )
-          )
+          && request.resource.data.cancelledById == request.auth.uid
+          && request.resource.data.cancellationReason is string
+          && request.resource.data.cancellationReason.size() > 0
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'resolvedAt', 'cancelledById', 'cancellationReason'])
         )
       );
       allow delete: if false;
@@ -433,8 +471,8 @@ service cloud.firestore {
             || isLinkedChild(get(/databases/$(database)/documents/sos_alerts/$(alertId)).data.elderUserId)
           )
           && request.resource.data.actorId == request.auth.uid
-          && request.resource.data.fromStatus is string
-          && request.resource.data.toStatus is string
+          && request.resource.data.fromStatus == 'active'
+          && request.resource.data.toStatus in ['acknowledged', 'cancelled']
           && request.resource.data.createdAt is timestamp;
         allow update, delete: if false;
       }
@@ -452,6 +490,10 @@ service cloud.firestore {
     }
 
     match /medication_history/{historyId} {
+      // Transactions must be able to check an absent history entry before
+      // creating it. Existing documents retain their owner/link read checks.
+      allow get: if signedIn()
+        && !exists(/databases/$(database)/documents/medication_history/$(historyId));
       allow create: if signedIn()
         && (
           request.resource.data.elderUserId == request.auth.uid

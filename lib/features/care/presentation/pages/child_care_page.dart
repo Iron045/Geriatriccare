@@ -2,19 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
-import '../../../../core/widgets/app_error_dialog.dart';
+import '../../../../core/widgets/load_error_state.dart';
 import '../../../account_linking/domain/entities/account_link_request.dart';
 import '../../../account_linking/presentation/providers/account_link_providers.dart';
 import '../../../authentication/domain/entities/app_user.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../health/domain/entities/health_record.dart';
 import '../../../health/presentation/providers/health_providers.dart';
+import '../../../health/presentation/widgets/health_record_details.dart';
 import '../../../medication/domain/entities/medication_intake.dart';
 import '../../../medication/domain/entities/pill_schedule.dart';
 import '../../../medication/domain/entities/scheduled_medication_dose.dart';
 import '../../../medication/presentation/providers/medication_providers.dart';
-import '../../../medication/presentation/widgets/stop_medication_button.dart';
 import '../../../medication/presentation/widgets/medication_history_section.dart';
+import '../../../medication/presentation/widgets/medication_schedule_dialog.dart';
+import '../../../medication/presentation/widgets/stop_medication_button.dart';
 
 class ChildCarePage extends ConsumerWidget {
   const ChildCarePage({
@@ -47,9 +49,9 @@ class ChildCarePage extends ConsumerWidget {
         if (accepted.isEmpty) {
           return const _MessageState(
             icon: Icons.link_off_rounded,
-            title: 'Chưa liên kết người thân',
+            title: 'Chưa liên kết Người cao tuổi',
             message:
-                'Hãy chấp nhận yêu cầu liên kết từ tài khoản người cao tuổi để xem thuốc và nhật ký sức khỏe.',
+                'Bạn cần liên kết với Người cao tuổi để quản lý lịch thuốc và xem nhật ký sức khỏe.',
           );
         }
         final acceptedItems = accepted.toList();
@@ -159,23 +161,24 @@ class _ChildMedicationTab extends ConsumerWidget {
     final intakes = ref.watch(todayMedicationIntakesForElderProvider(elderId));
     return schedules.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => _MessageState(
-        icon: Icons.medication_outlined,
-        title: 'Không thể tải danh sách thuốc',
-        message: error.toString(),
+      error: (error, _) => LoadErrorState(
+        message: 'Không thể tải danh sách thuốc: $error',
+        onRetry: () =>
+            ref.invalidate(medicationSchedulesForElderProvider(elderId)),
       ),
       data: (items) => intakes.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _MessageState(
-          icon: Icons.medication_outlined,
-          title: 'Không thể tải trạng thái uống thuốc',
-          message: error.toString(),
+        error: (error, _) => LoadErrorState(
+          message: 'Không thể tải trạng thái uống thuốc: $error',
+          onRetry: () =>
+              ref.invalidate(todayMedicationIntakesForElderProvider(elderId)),
         ),
         data: (logs) {
           final now = DateTime.now();
           final today = DateTime(now.year, now.month, now.day);
           final doses = buildMedicationDosesForDay(items, now);
           final futureSchedules = items.where((schedule) {
+            if (!schedule.isActive) return false;
             final start = DateTime(
               schedule.startDate.year,
               schedule.startDate.month,
@@ -190,6 +193,7 @@ class _ChildMedicationTab extends ConsumerWidget {
               ref.invalidate(medicationHistorySyncProvider(elderId));
             },
             child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(20),
               children: [
                 Row(
@@ -201,22 +205,26 @@ class _ChildMedicationTab extends ConsumerWidget {
                       ),
                     ),
                     IconButton.filled(
-                      onPressed: () => _showAddMedication(context, ref),
-                      tooltip: 'Thêm thuốc cho người thân',
+                      onPressed: () => showMedicationScheduleDialog(
+                        context,
+                        ref,
+                        elderId: elderId,
+                      ),
+                      tooltip: 'Thêm lịch thuốc',
                       icon: const Icon(Icons.add_rounded),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Theo dõi trạng thái uống thuốc của người thân theo thời gian thực.',
+                  'Theo dõi các liều và quản lý lịch uống thuốc.',
                   style: TextStyle(fontSize: 16, color: AppColors.textMuted),
                 ),
                 const SizedBox(height: 18),
                 if (items.isEmpty)
                   const _MessageCard(
                     icon: Icons.medication_outlined,
-                    text: 'Người thân chưa có lịch uống thuốc.',
+                    text: 'Chưa có lịch uống thuốc.',
                   )
                 else if (doses.isEmpty)
                   const _MessageCard(
@@ -248,180 +256,6 @@ class _ChildMedicationTab extends ConsumerWidget {
         },
       ),
     );
-  }
-
-  Future<void> _showAddMedication(BuildContext context, WidgetRef ref) async {
-    final name = TextEditingController();
-    final instruction = TextEditingController(text: 'Uống sau ăn');
-    var quantity = 1;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    var date = today;
-    var time = TimeOfDay.now();
-    final formKey = GlobalKey<FormState>();
-    final save = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Thêm thuốc cho người thân'),
-          content: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: name,
-                    decoration: const InputDecoration(
-                      labelText: 'Tên thuốc',
-                      prefixIcon: Icon(Icons.medication_outlined),
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Vui lòng nhập tên thuốc'
-                        : null,
-                  ),
-                  const SizedBox(height: 16),
-                  InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Liều lượng',
-                      border: OutlineInputBorder(),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        IconButton.filledTonal(
-                          onPressed: quantity > 1
-                              ? () => setDialogState(() => quantity--)
-                              : null,
-                          icon: const Icon(Icons.remove_rounded),
-                        ),
-                        Text(
-                          '$quantity viên',
-                          style: const TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        IconButton.filledTonal(
-                          onPressed: quantity < 20
-                              ? () => setDialogState(() => quantity++)
-                              : null,
-                          icon: const Icon(Icons.add_rounded),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: instruction,
-                    decoration: const InputDecoration(
-                      labelText: 'Hướng dẫn sử dụng',
-                      prefixIcon: Icon(Icons.restaurant_rounded),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.calendar_month_rounded),
-                    title: const Text('Ngày bắt đầu uống'),
-                    trailing: Text(
-                      _date(date),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    onTap: () async {
-                      final selected = await showDatePicker(
-                        context: context,
-                        initialDate: date,
-                        firstDate: today,
-                        lastDate: today.add(const Duration(days: 3650)),
-                      );
-                      if (selected != null) {
-                        setDialogState(() => date = selected);
-                      }
-                    },
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.schedule_rounded),
-                    title: const Text('Giờ uống'),
-                    trailing: Text(
-                      _time(DateTime(2000, 1, 1, time.hour, time.minute)),
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    onTap: () async {
-                      final selected = await showTimePicker(
-                        context: context,
-                        initialTime: time,
-                      );
-                      if (selected != null) {
-                        setDialogState(() => time = selected);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Hủy'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (formKey.currentState!.validate()) {
-                  Navigator.pop(dialogContext, true);
-                }
-              },
-              child: const Text('Lưu thuốc'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (save == true && context.mounted) {
-      try {
-        await ref
-            .read(medicationRepositoryProvider)
-            .createSchedule(
-              PillSchedule(
-                id: '',
-                elderUserId: elderId,
-                medicationName: name.text.trim(),
-                dosage: '$quantity viên',
-                instruction: instruction.text.trim(),
-                timesInMinutes: [time.hour * 60 + time.minute],
-                startDate: DateTime(date.year, date.month, date.day),
-              ),
-            );
-        ref.invalidate(medicationSchedulesForElderProvider(elderId));
-        if (context.mounted) {
-          await showAppMessageDialog(
-            context,
-            message: 'Đã thêm thuốc cho người thân.',
-            type: AppMessageType.success,
-          );
-        }
-      } catch (error) {
-        if (context.mounted) {
-          await showAppErrorDialog(
-            context,
-            title: 'Không thể thêm thuốc',
-            message: error,
-          );
-        }
-      }
-    }
-    name.dispose();
-    instruction.dispose();
   }
 
   MedicationIntake? _findIntake(
@@ -570,10 +404,9 @@ class _ChildHealthJournalTab extends ConsumerWidget {
     final records = ref.watch(healthRecordsForElderProvider(elderId));
     return records.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => _MessageState(
-        icon: Icons.monitor_heart_outlined,
-        title: 'Không thể tải nhật ký sức khỏe',
-        message: error.toString(),
+      error: (error, _) => LoadErrorState(
+        message: 'Không thể tải nhật ký sức khỏe: $error',
+        onRetry: () => ref.invalidate(healthRecordsForElderProvider(elderId)),
       ),
       data: (items) => RefreshIndicator(
         onRefresh: () async =>
@@ -796,6 +629,7 @@ class _HealthRecordCard extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.only(bottom: 14),
     child: ListTile(
+      onTap: () => showHealthRecordDetails(context, record),
       contentPadding: const EdgeInsets.all(18),
       leading: CircleAvatar(
         radius: 29,
